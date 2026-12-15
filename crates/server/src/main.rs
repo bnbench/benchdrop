@@ -298,7 +298,8 @@ async fn caching(req: Request, next: Next) -> Response {
     let built = req.uri().path().starts_with("/_next/static/");
     let mut res = next.run(req).await;
     if !res.headers().contains_key(header::CACHE_CONTROL) {
-        let value = if built { "public, max-age=31536000, immutable" } else { "no-cache" };
+        // no-transform also stops Cloudflare from adding its analytics script to the pages.
+        let value = if built { "public, max-age=31536000, immutable, no-transform" } else { "no-cache, no-transform" };
         res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
     }
     res

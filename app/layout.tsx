@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description: "Leave BNB, BTC or ZEC under a coin's bench. Whoever has the link picks up the coin, or BNB, BTC or ZEC.",
   icons: { icon: "/mark.svg" },
   referrer: "no-referrer",
+  // Kept out of search results while it is being tested with real money.
+  robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: "#131516" };
 
@@ -27,6 +29,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link href="/" className="brand" aria-label="Benchdrop home">
             <img src="/mark.svg" width={28} height={28} alt="" />
             <span className="brand__word">Benchdrop</span>
+            <span className="brand__beta">Beta</span>
           </Link>
           <nav>
             <a href="https://bnbench.fun/coins">Coins on BNBench</a>
@@ -34,6 +37,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </header>
         <main>{children}</main>
         <footer className="foot">
+          <p>Benchdrop is new and still being tested: start with small amounts.</p>
           <p>Made by <a href="https://bnbench.fun">BNBench</a>. Private balances are held on NEAR Intents.</p>
         </footer>
       </body>
