@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { erc20Abi } from "@/src/bnbench";
 import { ADDRESS, walletFor } from "@/src/address";
-import { api, chain, compact, courierWallet, explain, fromUnits, REAL, short, tag, three, usd, type Coin, type Crossing } from "@/src/client";
-import { courierOf, fromLink, isReal, vaultOf, type Drop } from "@/src/link";
-import { NearIntents, checkTransfer, heldCoins, signPayload, type Asset, type Held, type SwapStatus } from "@/src/near";
-import { checkDeployment, estimatePickup, pickupAsRune, type Step } from "@/src/pickup";
+import { api, compact, explain, fromUnits, REAL, short, tag, three, usd, type Coin, type Crossing } from "@/src/client";
+import {
+  bnbBalance, checkDeployment, coinBalance, estimatePickup, held as heldIn, isReal, openDrop, pickupAsRune, taprootProgram,
+  takeOut as takeOutOf, type Asset, type Drop, type Held, type Step, type SwapStatus,
+} from "@/src/core";
+import { useCore } from "@/src/use-core";
 import { findTaken, saveTaken, type Taken } from "@/src/store";
-import { taprootProgram } from "@/src/taproot";
 import { Mirror } from "./Mirror";
 import { Copy, Runes, Steps, type StepState } from "./bits";
 
@@ -25,7 +25,6 @@ type Doing = "unlocking" | Step;
 const WORTH_RESUMING = 4n * 10n ** 15n;
 /** Stands in for the receiver's address until they type it, to ask for a price. */
 const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE" };
-const near = new NearIntents();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Pickup() {
@@ -40,21 +39,17 @@ export function Pickup() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const running = useRef(false);
+  const core = useCore();
 
   const look = useCallback(async (d: Drop): Promise<Found> => {
-    const inside = async () => heldCoins(await near.balances(await near.signIn(vaultOf(d))))[0];
-    if (isReal(d.token)) {
+    const inside = () => heldIn(d.link);
+    if (isReal(d.bench)) {
       const held = await inside();
       if (held) return { at: "private", held };
-      const taken = findTaken(vaultOf(d).address);
+      const taken = findTaken(d.vault);
       return taken ? { at: "paid", taken } : { at: "empty" };
     }
-    const courier = courierOf(d).address;
-    const [crossings, bnb, coins] = await Promise.all([
-      api.crossings(courier),
-      chain.getBalance({ address: courier }),
-      chain.readContract({ address: d.token, abi: erc20Abi, functionName: "balanceOf", args: [courier] }),
-    ]);
+    const [crossings, bnb, coins] = await Promise.all([api.crossings(d.courier), bnbBalance(d.courier), coinBalance(d.bench, d.courier)]);
     if (coins >= 10n ** 12n) return { at: "courier" };
     if (crossings[0]) return { at: "crossing", crossing: crossings[0] };
     if (bnb > WORTH_RESUMING) return { at: "courier" };
@@ -63,30 +58,25 @@ export function Pickup() {
   }, []);
 
   useEffect(() => {
-    let d: Drop;
-    try {
-      d = fromLink(location.href);
-    } catch {
-      return setFound({ at: "bad-link" });
-    }
-    setDrop(d);
-    look(d).then(setFound, () => setFound({ at: "offline" }));
-    if (isReal(d.token)) return setCoin(REAL[d.token]);
-    api.coins().then((c) => {
-      setCoin(c.coins.find((x) => x.token.toLowerCase() === d.token.toLowerCase()));
-    }, () => {});
+    openDrop(location.href).then((d) => {
+      setDrop(d);
+      look(d).then(setFound, () => setFound({ at: "offline" }));
+      if (isReal(d.bench)) return setCoin(REAL[d.bench]);
+      api.coins().then((c) => {
+        setCoin(c.coins.find((x) => x.token.toLowerCase() === d.bench.toLowerCase()));
+      }, () => {});
+    }, (e) => setFound({ at: e instanceof Error && e.message === "BAD_LINK" ? "bad-link" : "offline" }));
   }, [look]);
 
   useEffect(() => {
     if (!drop || found.at !== "private") return;
-    const { token } = drop;
-    const ask = { asset: found.held.asset, amount: found.held.amount.toString(), vault: vaultOf(drop).address, dry: true };
-    const courier = courierOf(drop).address;
+    const { bench: token, courier } = drop;
+    const ask = { asset: found.held.asset, amount: found.held.amount.toString(), vault: drop.vault, dry: true };
     (async () => {
       const q = await api.pickup({ ...ask, ...(isReal(token) ? { to: token, recipient: SAMPLE[token] } : { to: "BNB", recipient: courier }) });
       setWorth(Number(q.amountOutUsd));
       if (isReal(token)) return setAbout(Number(q.amountOutFormatted).toFixed(6));
-      const n = Number((await estimatePickup(chain, token, BigInt(q.amountOut), courier)) / 10n ** 12n) / 1e6;
+      const n = Number((await estimatePickup(token, q.amountOut, courier)) / 10n ** 12n) / 1e6;
       if (n) setAbout(compact(n));
     })().catch(() => {});
   }, [drop, found]);
@@ -100,7 +90,7 @@ export function Pickup() {
     return () => clearInterval(id);
   }, [drop, found, doing, look]);
 
-  const token = drop?.token;
+  const token = drop?.bench;
   const addressError = useMemo(() => {
     if (!address.trim() || !token) return "";
     if (isReal(token)) return ADDRESS[token].ok(address.trim()) ? "" : `This is not a ${ADDRESS[token].chain} address we can pay. Copy it from your wallet again.`;
@@ -110,27 +100,18 @@ export function Pickup() {
     } catch (e) {
       return explain(e);
     }
-  }, [address, token]);
+  }, [address, token, core]);
 
   /** Takes everything out of the private balance, as `to`, to a public address. */
-  async function takeOut(d: Drop, held: Held, to: Asset, recipient: string, beforeSubmit?: (t: Taken) => void): Promise<string> {
-    const vault = vaultOf(d);
-    const quote = await api.pickup({ asset: held.asset, to, amount: held.amount.toString(), vault: vault.address, recipient, dry: false });
-    if (!quote.depositAddress) throw new Error("NO_DEPOSIT_ADDRESS");
-    const intent = await api.intent({ vault: vault.address, depositAddress: quote.depositAddress });
-    checkTransfer(intent, { ...held, vault: vault.address, depositAddress: quote.depositAddress });
-    const signature = await signPayload(vault, intent.payload);
-    beforeSubmit?.({ depositAddress: quote.depositAddress, out: `${Number(quote.amountOutFormatted).toFixed(6)} ${to}`, recipient });
-    await api.submit({ payload: intent.payload, signature });
-    return quote.depositAddress;
-  }
+  const takeOut = (d: Drop, held: Held, to: Asset, recipient: string, beforeSubmit?: (t: Taken) => void): Promise<string> =>
+    takeOutOf(d.link, held, to, recipient, (q) => beforeSubmit?.({ depositAddress: q.depositAddress, out: `${Number(q.amountOutFormatted).toFixed(6)} ${to}`, recipient: q.recipient }));
 
   async function unlock(d: Drop, held: Held) {
-    const courier = courierOf(d).address;
+    const { courier } = d;
     const depositAddress = await takeOut(d, held, "BNB", courier);
     for (let i = 0; i < 100; i++) {
       await sleep(3_000);
-      if ((await chain.getBalance({ address: courier }).catch(() => 0n)) > WORTH_RESUMING) return;
+      if ((await bnbBalance(courier).catch(() => 0n)) > WORTH_RESUMING) return;
       if (i % 4 === 3) {
         const status = await api.status({ depositAddress }).catch(() => undefined);
         if (status === "REFUNDED" || status === "FAILED") throw new Error("SWAP_FAILED");
@@ -147,19 +128,19 @@ export function Pickup() {
     if (now.at !== "private") return setFound(now);
     let taken: Taken | undefined;
     // Kept before it is sent, so a lost answer or a closed tab can still be followed.
-    await takeOut(d, now.held, to, recipient, (t) => saveTaken(vaultOf(d).address, (taken = t)));
+    await takeOut(d, now.held, to, recipient, (t) => saveTaken(d.vault, (taken = t)));
     setFound({ at: "paid", taken: taken! });
   }
 
   async function runeOut(d: Drop, coinAddress: `0x${string}`) {
     taprootProgram(address); // before anything moves
     setDoing("unlocking");
-    await checkDeployment(chain);
+    await checkDeployment();
     const now = await look(d);
     if (now.at === "private") await unlock(d, now.held);
     else if (now.at !== "courier") return setFound(now);
-    const result = await pickupAsRune({ client: chain, wallet: courierWallet(courierOf(d)), token: coinAddress, bitcoinAddress: address.trim(), onStep: setDoing });
-    setFound({ at: "crossing", crossing: { token: coinAddress, amount: result.amount.toString(), state: "requested", bscTx: result.txs.bridge, btcTx: null } });
+    const result = await pickupAsRune(d.link, address.trim(), setDoing);
+    setFound({ at: "crossing", crossing: { token: coinAddress, amount: result.amount, state: "requested", bscTx: result.bridge, btcTx: null } });
   }
 
   async function pickUp() {
@@ -167,7 +148,7 @@ export function Pickup() {
     running.current = true;
     setError("");
     try {
-      await (isReal(drop.token) ? payOut(drop, drop.token) : runeOut(drop, drop.token));
+      await (isReal(drop.bench) ? payOut(drop, drop.bench) : runeOut(drop, drop.bench));
     } catch (e) {
       setError(explain(e));
       look(drop).then(setFound, () => {});
@@ -235,7 +216,7 @@ export function Pickup() {
           </>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        {error && drop && found.at === "courier" && <code className="secret">{courierOf(drop).address}</code>}
+        {error && drop && found.at === "courier" && <code className="secret">{drop.courier}</code>}
         {doing && (
           <>
             <Steps items={[

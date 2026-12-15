@@ -1,105 +1,34 @@
-import { base64 } from "@scure/base";
-import { describe, expect, it } from "vitest";
+// The page's own helpers, and the Rust core as the page loads it (the WebAssembly build). The core's own tests,
+// including the comparison with the TypeScript it replaced, are in crates/core/tests.
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
 import { ADDRESS, walletFor } from "../src/address";
-import { BNBENCH_COIN, benches, REAL, tag, type Coin } from "../src/client";
-import { courierOf, createDrop, fromLink, toLink, vaultOf } from "../src/link";
-import { checkTransfer, heldCoins, versionedNonce } from "../src/near";
-import { taprootProgram } from "../src/taproot";
+import { BNBENCH_COIN, benches, fromUnits, REAL, tag, toUnits, type Coin } from "../src/client";
+import { newDrop, openDrop, ready, taprootProgram } from "../src/core";
 
-const TOKEN = "0x1168c69d4c7e961Af6d22c63205088C02323c0bE";
+beforeAll(() => ready(readFileSync(new URL("../src/wasm/core_bg.wasm", import.meta.url))));
 
-describe("link", () => {
-  it("round-trips and opens the same two keys", () => {
-    const drop = createDrop(TOKEN);
-    const back = fromLink(toLink("https://drop.example", drop));
-    expect(back.token).toBe(drop.token);
-    expect(vaultOf(back).address).toBe(vaultOf(drop).address);
-    expect(courierOf(back).address).toBe(courierOf(drop).address);
-    expect(vaultOf(drop).address).not.toBe(courierOf(drop).address);
+describe("links", () => {
+  it("opens a new link to the same drop, and keeps the secret after the #", async () => {
+    const d = await newDrop("https://drop.example/any/page", BNBENCH_COIN);
+    expect(d.link).toMatch(/^https:\/\/drop\.example\/pickup#1\.0x1168c69d4c7e961Af6d22c63205088C02323c0bE\.[\w-]{43}$/);
+    expect(await openDrop(d.link)).toEqual(d);
+    expect(d.vault).not.toBe(d.courier);
   });
-  it("keeps the secret out of everything a server sees", () => {
-    const url = new URL(toLink("https://drop.example", createDrop(TOKEN)));
-    expect(url.pathname + url.search).toBe("/pickup");
+  it("opens old links to the same keys", async () => {
+    const d = await openDrop(`https://x/pickup#1.${BNBENCH_COIN}.${Buffer.alloc(32, 7).toString("base64url")}`);
+    expect([d.vault, d.courier]).toEqual(["0x3Bf64B54726D1A0E326f26346C0210261F49DB74", "0xf16Ac8BAf00a998Bc974E2CED2A778724E8C0c95"]);
   });
-  it("derives fixed keys, so old links keep working", () => {
-    const drop = { token: TOKEN, secret: new Uint8Array(32).fill(7) } as const;
-    expect([vaultOf(drop).address, courierOf(drop).address]).toMatchInlineSnapshot(`
-      [
-        "0x3Bf64B54726D1A0E326f26346C0210261F49DB74",
-        "0xf16Ac8BAf00a998Bc974E2CED2A778724E8C0c95",
-      ]
-    `);
-  });
-  it.each(["", "https://x/pickup", `https://x/pickup#2.${TOKEN}.AAAA`, `https://x/pickup#1.${TOKEN}.AAAA`, "https://x/pickup#1.0x12.AAAA"])(
-    "refuses %s", (l) => expect(() => fromLink(l)).toThrow("BAD_LINK"));
+  it.each(["BTC", "ZEC", "BNB"] as const)("round-trips a link that pays out %s", async (a) =>
+    expect((await openDrop((await newDrop("https://drop.example", a)).link)).bench).toBe(a));
+  it.each(["btc", "DOGE", "toString", "__proto__"])("refuses a link under %s", async (t) =>
+    expect(openDrop((await newDrop("https://x", "BTC")).link.replace("BTC", t))).rejects.toThrow("BAD_LINK"));
 });
 
-describe("taproot", () => {
-  it("decodes the BIP-86 test vector", () => {
-    expect(taprootProgram("bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr"))
-      .toBe("0xa60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c");
-  });
-  it.each([
-    ["SegWit v0", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"],
-    ["legacy", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"],
-    ["testnet", "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c"],
-    ["a typo", "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcq"],
-  ])("refuses %s", (_, a) => expect(() => taprootProgram(a)).toThrow("NOT_TAPROOT"));
-});
-
-it("builds NEAR's nonce layout", () => {
-  const n = base64.decode(versionedNonce(new Uint8Array([1, 2, 3, 4]), new Date(1), new Date(2), new Uint8Array(7).fill(9)));
-  expect([...n.slice(0, 9)]).toEqual([0x56, 0x28, 0xf6, 0xc6, 0, 1, 2, 3, 4]);
-  const view = new DataView(n.buffer, n.byteOffset);
-  expect([view.getBigUint64(9, true), view.getBigUint64(17, true)]).toEqual([2_000_000n, 1_000_000n]);
-  expect([...n.slice(25)]).toEqual(Array(7).fill(9));
-});
-
-describe("what the drop's key agrees to sign", () => {
-  const vault = "0x8462E0a163c3863aa8169e778289a171134fb385";
-  const depositAddress = "88b06891cc9d07d6639ca2a502c9f803a72533f2e4d18512fd3086d212dcb661";
-  const token = "imt:51e8f94d77b5e90dc9852ca6113771e11e8382ce69473a75e313e41665de7cbe:nep141:nbtc.bridge.near";
-  const move = { intent: "transfer", receiver_id: depositAddress, tokens: { [token]: "60000" } };
-  const good = { verifying_contract: "intents.far", signer_id: vault.toLowerCase(), deadline: "2026-12-19T17:06:46.298Z", nonce: "x", intents: [move] };
-  const run = (p: object, standard = "erc191") =>
-    checkTransfer({ standard, payload: JSON.stringify(p) }, { vault, depositAddress, asset: "BTC", amount: 60_000n });
-
-  it("accepts the transfer NEAR really sends", () => expect(() => run(good)).not.toThrow());
-  it.each([
-    ["another receiver", { ...good, intents: [{ ...move, receiver_id: "thief.near" }] }],
-    ["more than the quote", { ...good, intents: [{ ...move, tokens: { [token]: "60001" } }] }],
-    ["another coin", { ...good, intents: [{ ...move, tokens: { "nep141:zec.omft.near": "1" } }] }],
-    ["a second coin", { ...good, intents: [{ ...move, tokens: { [token]: "1", "nep141:zec.omft.near": "1" } }] }],
-    ["a second intent", { ...good, intents: [move, move] }],
-    ["another kind of intent", { ...good, intents: [{ ...move, intent: "add_public_key" }] }],
-    ["an extra field", { ...good, intents: [{ ...move, notification: "x" }] }],
-    ["another signer", { ...good, signer_id: "0x00" }],
-    ["another contract", { ...good, verifying_contract: "evil.near" }],
-    ["nothing at all", {}],
-  ])("refuses %s", (_, p) => expect(() => run(p)).toThrow("UNEXPECTED_INTENT"));
-});
-
-it("reads a private balance in either form NEAR names a coin", () => {
-  expect(heldCoins([
-    { tokenId: "imt:abc:nep141:nbtc.bridge.near", available: "60000" },
-    { tokenId: "nep141:bnb.omdep.near", available: "5" },
-    { tokenId: "nep141:something.else", available: "9" },
-  ])).toEqual([{ asset: "BTC", amount: 60_000n }, { asset: "BNB", amount: 5n }]);
-});
-
-describe("real coins, and addresses", () => {
-  it.each(["BTC", "ZEC", "BNB"] as const)("round-trips a link that pays out %s", (a) =>
-    expect(fromLink(toLink("https://drop.example", createDrop(a))).token).toBe(a));
-  it.each(["btc", "DOGE", "toString", "__proto__"])("refuses a link under %s", (t) =>
-    expect(() => fromLink(toLink("https://x", createDrop("BTC")).replace("BTC", t))).toThrow("BAD_LINK"));
-  it("puts $BNBENCH first, then the coin being paid with, and never mistakes a coin called BTC for it", () => {
-    const coin = (token: `0x${string}`, symbol: string): Coin => ({ ...REAL.BTC, token, symbol });
-    const list = benches([coin("0x2d25909006621C326AA81A979415471f738647D7", "BTC"), coin(BNBENCH_COIN, "BNBENCH")], "ZEC");
-    expect(list.map(tag)).toEqual(["$BNBENCH", "ZEC", "BTC", "BNB", "$BTC"]);
-  });
-  it("names a Runes wallet for a BNBench coin, even one called BTC", () => {
-    expect(walletFor("$BTC")).toContain("Runes");
-    expect(walletFor("BTC")).toBe("a Bitcoin wallet of any kind");
+describe("addresses", () => {
+  it("reads a Taproot address, and refuses a typo", () => {
+    expect(taprootProgram("bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr")).toBe("0xa60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c");
+    expect(() => taprootProgram("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")).toThrow("NOT_TAPROOT");
   });
   it.each([
     ["BTC", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"], ["BTC", "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr"],
@@ -112,4 +41,23 @@ describe("real coins, and addresses", () => {
     ["ZEC", "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbt"], ["ZEC", "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"],
     ["BNB", "0x1168c69d4c7e961Af6d22c63205088C02323c0bF"], ["BNB", "0x0000000000000000000000000000000000000000"],
   ] as const)("refuses as a %s address: %s", (a, s) => expect(ADDRESS[a].ok(s)).toBe(false));
+});
+
+describe("the page", () => {
+  it("puts $BNBENCH first, then the coin being paid with, and never mistakes a coin called BTC for it", () => {
+    const coin = (token: `0x${string}`, symbol: string): Coin => ({ ...REAL.BTC, token, symbol });
+    const list = benches([coin("0x2d25909006621C326AA81A979415471f738647D7", "BTC"), coin(BNBENCH_COIN, "BNBENCH")], "ZEC");
+    expect(list.map(tag)).toEqual(["$BNBENCH", "ZEC", "BTC", "BNB", "$BTC"]);
+  });
+  it("names a Runes wallet for a BNBench coin, even one called BTC", () => {
+    expect(walletFor("$BTC")).toContain("Runes");
+    expect(walletFor("BTC")).toBe("a Bitcoin wallet of any kind");
+  });
+  it.each([
+    ["BTC", "0.001", 100_000n], ["BTC", ".5", 50_000_000n], ["BNB", "1", 10n ** 18n], ["BNB", "0.000000000000000001", 1n],
+    ["BTC", "0", null], ["BTC", "0.000000001", null], ["BTC", "1e3", null], ["BTC", ".", null], ["BTC", "", null], ["BTC", "-1", null],
+  ] as const)("reads %s %s as %s units", (a, text, units) => expect(toUnits(a, text)).toBe(units));
+  it.each([
+    ["BTC", 100_000n, "0.001"], ["BNB", 10n ** 18n, "1"], ["BNB", 123_456_789_123_456_789n, "0.12345678"], ["BTC", 0n, "0"], ["ZEC", 1n, "0.00000001"],
+  ] as const)("writes %s %s as %s", (a, units, text) => expect(fromUnits(a, units)).toBe(text));
 });

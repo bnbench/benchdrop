@@ -3,25 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Leave BTC, ZEC or BNB under a coin's bench. Whoever has the link picks up its Rune on Bitcoin.",
+  "description": "Leave BTC, ZEC or BNB under a coin's bench. Whoever has the link picks up its Rune on Bitcoin. Core and server in Rust.",
   "scripts": {
-    "dev": "next dev -p 3070",
-    "build": "next build",
-    "start": "next start -p 3070",
+    "build:wasm": "sh scripts/build-wasm.sh",
+    "build": "npm run build:wasm && next build && PATH=$HOME/.cargo/bin:$PATH cargo build --locked --release -p benchdrop-server",
+    "start": "./target/release/benchdrop-server",
+    "dev": "npm run build:wasm && next dev -p 3070",
+    "dev:server": "PORT=3071 PATH=$HOME/.cargo/bin:$PATH cargo run -p benchdrop-server",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude test/fork.test.ts",
-    "test:fork": "vitest run test/fork.test.ts",
-    "check:near": "tsx --env-file-if-exists=.env scripts/check-near.ts"
+    "test": "PATH=$HOME/.cargo/bin:$PATH cargo test --workspace --exclude benchdrop-wasm && vitest run",
+    "test:fork": "PATH=$HOME/.cargo/bin:$PATH cargo test -p benchdrop-core --test fork -- --ignored --nocapture",
+    "check:near": "PATH=$HOME/.cargo/bin:$PATH cargo run -q -p benchdrop-server --bin check-near"
   },
   "dependencies": {
-    "@noble/curves": "^2.5.0",
-    "@noble/hashes": "^2.5.0",
-    "@scure/base": "^2.5.1",
     "next": "^16.5.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "viem": "^2.58.13"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,11 +1,4 @@
-import { createPublicClient, createWalletClient, fallback, formatUnits, http, parseUnits, type PrivateKeyAccount } from "viem";
-import { bsc } from "viem/chains";
-import { isReal, type Bench } from "./link";
-import { DECIMALS, type Asset, type Intent, type Quote, type SwapStatus } from "./near";
-
-const transport = fallback([http("https://bsc-dataseed.bnbchain.org"), http("https://bsc-rpc.publicnode.com")]);
-export const chain = createPublicClient({ chain: bsc, transport, pollingInterval: 2_000 });
-export const courierWallet = (account: PrivateKeyAccount) => createWalletClient({ account, chain: bsc, transport, pollingInterval: 2_000 });
+import { DECIMALS, isReal, type Asset, type Bench, type Quote, type SwapStatus } from "./core";
 
 export interface Coin { token: Bench; name: string; symbol: string; imageUri: string | null; runeName: string | null; priceBtcb: string }
 
@@ -38,21 +31,25 @@ export const api = {
   coins: async () => read<Coins>(await fetch("/api/coins")),
   leave: (b: { asset: Asset; amount: string; vault: string; refundTo: string; dry: boolean }) => post<Quote>("/api/near/leave", b),
   pickup: (b: { asset: Asset; to: Asset; amount: string; vault: string; recipient: string; dry: boolean }) => post<Quote>("/api/near/pickup", b),
-  intent: (b: { vault: string; depositAddress: string }) => post<Intent>("/api/near/intent", b),
-  submit: (b: { payload: string; signature: string }) => post<{ intentHash: string }>("/api/near/submit", b),
   status: async (b: { depositAddress: string; depositMemo?: string }) => (await post<{ status: SwapStatus }>("/api/near/status", b)).status,
   crossings: (courier: string) => post<Crossing[]>("/api/crossings", { courier }),
 };
 
+/** "0.0012" to its smallest units, or null when it is not a positive amount with at most the coin's decimals. */
 export const toUnits = (asset: Asset, text: string): bigint | null => {
-  if (!/^\d*\.?\d*$/.test(text) || !/\d/.test(text) || (text.split(".")[1]?.length ?? 0) > DECIMALS[asset]) return null;
-  const units = parseUnits(text as `${number}`, DECIMALS[asset]);
+  if (!/^\d*\.?\d*$/.test(text) || !/\d/.test(text)) return null;
+  const [whole = "", part = ""] = text.split(".");
+  if (part.length > DECIMALS[asset]) return null;
+  const units = BigInt((whole || "0") + part.padEnd(DECIMALS[asset], "0"));
   return units > 0n ? units : null;
 };
+/** Smallest units back to text, cut to 8 decimals: 0.0012. */
 export const fromUnits = (asset: Asset, units: bigint): string => {
-  const [whole, part = ""] = formatUnits(units, DECIMALS[asset]).split(".");
-  const short = part.slice(0, 8).replace(/0+$/, "");
-  return short ? `${whole}.${short}` : whole!;
+  const d = DECIMALS[asset];
+  const text = units.toString().padStart(d + 1, "0");
+  const whole = text.slice(0, -d);
+  const part = text.slice(-d).slice(0, 8).replace(/0+$/, "");
+  return part ? `${whole}.${part}` : whole;
 };
 export const usd = (n: number | string) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const compact = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n < 1_000 ? 2 : 0 });

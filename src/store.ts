@@ -1,4 +1,4 @@
-import type { Asset, SwapStatus } from "./near";
+import type { Asset, SwapStatus } from "./core";
 
 /** Drops left from this browser, so a closed tab never loses a link. They stay on this device. */
 export interface Left {

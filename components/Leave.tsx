@@ -2,10 +2,9 @@
 import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ADDRESS, walletFor } from "@/src/address";
-import { api, benches, chain, compact, explain, fromUnits, tag, toUnits, usd, type Coin, type Coins } from "@/src/client";
-import { courierOf, createDrop, isReal, toLink, vaultOf } from "@/src/link";
-import type { Asset, Quote, SwapStatus } from "@/src/near";
-import { estimatePickup } from "@/src/pickup";
+import { api, benches, compact, explain, fromUnits, tag, toUnits, usd, type Coin, type Coins } from "@/src/client";
+import { estimatePickup, isReal, newDrop, type Asset, type Quote, type SwapStatus } from "@/src/core";
+import { useCore } from "@/src/use-core";
 import { forgetLeft, leftDrops, saveLeft, type Left } from "@/src/store";
 import { Mirror } from "./Mirror";
 import { Copy, Steps, type StepState } from "./bits";
@@ -60,6 +59,7 @@ export function Leave() {
   }, []);
 
   const units = toUnits(asset, amount);
+  useCore(); // redraws once the address checks can run
   const refundOk = ADDRESS[asset].ok(refundTo.trim());
 
   // A price for the amount, from a throwaway drop: nothing about the real one leaves the page before it is made.
@@ -69,10 +69,9 @@ export function Leave() {
     setError("");
     if (!units || !coin) return;
     let stale = false;
-    const id = setTimeout(() => {
-      const throwaway = createDrop(coin.token);
-      const vault = vaultOf(throwaway).address;
-      const courier = courierOf(throwaway).address;
+    const id = setTimeout(async () => {
+      const { vault, courier } = await newDrop(location.origin, coin.token);
+      if (stale) return;
       api.leave({ asset, amount: units.toString(), vault, refundTo: SAMPLE[asset], dry: true })
         .then((p) => !stale && setPrice(p), (e) => !stale && setError(explain(e)));
       const bench = coin.token;
@@ -80,7 +79,7 @@ export function Leave() {
         ? api.pickup({ asset, to: bench, amount: units.toString(), vault, recipient: SAMPLE[bench], dry: true })
           .then((q) => `${Number(q.amountOutFormatted).toFixed(6)} ${bench}`)
         : api.pickup({ asset, to: "BNB", amount: units.toString(), vault, recipient: courier, dry: true })
-          .then((q) => estimatePickup(chain, bench, BigInt(q.amountOut), courier))
+          .then((q) => estimatePickup(bench, q.amountOut, courier))
           .then((n) => Number(n / 10n ** 12n) / 1e6)
           .then((n) => (n ? `${compact(n)} ${coin.symbol}` : undefined));
       out.then((g) => !stale && setGets(g))
@@ -102,11 +101,11 @@ export function Leave() {
     setBusy(true);
     setError("");
     try {
-      const fresh = createDrop(coin.token);
-      const quote = await api.leave({ asset, amount: units.toString(), vault: vaultOf(fresh).address, refundTo: refundTo.trim(), dry: false });
+      const fresh = await newDrop(location.origin, coin.token);
+      const quote = await api.leave({ asset, amount: units.toString(), vault: fresh.vault, refundTo: refundTo.trim(), dry: false });
       if (!quote.depositAddress) throw new Error("NO_DEPOSIT_ADDRESS");
       const made: Left = {
-        link: toLink(location.origin, fresh), under: tag(coin), ...(gets ? { gets } : {}), asset, amount: fromUnits(asset, units),
+        link: fresh.link, under: tag(coin), ...(gets ? { gets } : {}), asset, amount: fromUnits(asset, units),
         depositAddress: quote.depositAddress, ...(quote.depositMemo ? { depositMemo: quote.depositMemo } : {}),
         status: "PENDING_DEPOSIT", at: Date.now(),
       };

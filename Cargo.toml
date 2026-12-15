@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/wasm", "crates/server"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+benchdrop-core = { path = "crates/core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# The browser downloads this one: small beats fast.
+[profile.release.package.benchdrop-wasm]
+opt-level = "s"
