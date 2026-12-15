@@ -4,7 +4,7 @@ export interface Coin { token: Bench; name: string; symbol: string; imageUri: st
 
 const real = (token: Asset, name: string): Coin => ({ token, name, symbol: token, imageUri: `/${token.toLowerCase()}.svg`, runeName: null, priceBtcb: "0" });
 /** Picked up as the coin itself, straight to the receiver's wallet: no BNBench coin, no bridge. */
-export const REAL: Record<Asset, Coin> = { BTC: real("BTC", "Real Bitcoin"), ZEC: real("ZEC", "Real Zcash"), BNB: real("BNB", "Real BNB") };
+export const REAL: Record<Asset, Coin> = { BNB: real("BNB", "Real BNB"), BTC: real("BTC", "Real Bitcoin"), ZEC: real("ZEC", "Real Zcash") };
 /** A BNBench coin may call itself BTC, so only BNBench coins get the dollar sign. */
 export const tag = (c: Coin) => (isReal(c.token) ? c.symbol : `$${c.symbol}`);
 

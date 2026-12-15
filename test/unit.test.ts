@@ -19,7 +19,7 @@ describe("links", () => {
     const d = await openDrop(`https://x/pickup#1.${BNBENCH_COIN}.${Buffer.alloc(32, 7).toString("base64url")}`);
     expect([d.vault, d.courier]).toEqual(["0x3Bf64B54726D1A0E326f26346C0210261F49DB74", "0xf16Ac8BAf00a998Bc974E2CED2A778724E8C0c95"]);
   });
-  it.each(["BTC", "ZEC", "BNB"] as const)("round-trips a link that pays out %s", async (a) =>
+  it.each(["BNB", "BTC", "ZEC"] as const)("round-trips a link that pays out %s", async (a) =>
     expect((await openDrop((await newDrop("https://drop.example", a)).link)).bench).toBe(a));
   it.each(["btc", "DOGE", "toString", "__proto__"])("refuses a link under %s", async (t) =>
     expect(openDrop((await newDrop("https://x", "BTC")).link.replace("BTC", t))).rejects.toThrow("BAD_LINK"));
@@ -47,7 +47,7 @@ describe("the page", () => {
   it("puts $BNBENCH first, then the coin being paid with, and never mistakes a coin called BTC for it", () => {
     const coin = (token: `0x${string}`, symbol: string): Coin => ({ ...REAL.BTC, token, symbol });
     const list = benches([coin("0x2d25909006621C326AA81A979415471f738647D7", "BTC"), coin(BNBENCH_COIN, "BNBENCH")], "ZEC");
-    expect(list.map(tag)).toEqual(["$BNBENCH", "ZEC", "BTC", "BNB", "$BTC"]);
+    expect(list.map(tag)).toEqual(["$BNBENCH", "ZEC", "BNB", "BTC", "$BTC"]);
   });
   it("names a Runes wallet for a BNBench coin, even one called BTC", () => {
     expect(walletFor("$BTC")).toContain("Runes");

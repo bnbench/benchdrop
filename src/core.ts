@@ -5,7 +5,7 @@
  */
 import load, * as wasm from "./wasm/core.js";
 
-export const ASSETS = ["BTC", "ZEC", "BNB"] as const;
+export const ASSETS = ["BNB", "BTC", "ZEC"] as const;
 export type Asset = (typeof ASSETS)[number];
 export const DECIMALS: Record<Asset, number> = { BTC: 8, ZEC: 8, BNB: 18 };
 /** A coin's address on BNB Chain, or one of the real coins. */

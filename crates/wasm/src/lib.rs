@@ -55,7 +55,7 @@ fn opened(drop: &Drop, link: String) -> Result<Opened> {
     })
 }
 
-/// A new drop under `bench` (BTC, ZEC, BNB or a token address), with its link on the site at `origin`.
+/// A new drop under `bench` (BNB, BTC, ZEC or a token address), with its link on the site at `origin`.
 #[wasm_bindgen(js_name = newDrop)]
 pub fn new_drop(origin: &str, bench: &str) -> Js<JsValue> {
     let drop = Drop::create(Bench::parse(bench).map_err(fail)?).map_err(fail)?;

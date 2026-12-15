@@ -11,9 +11,9 @@ import { Copy, Steps, type StepState } from "./bits";
 import { CoinPicker } from "./CoinPicker";
 
 const PRESETS: Record<Asset, string[]> = {
+  BNB: ["0.06", "0.1", "0.25", "0.5"],
   BTC: ["0.0006", "0.001", "0.002", "0.005"],
   ZEC: ["0.05", "0.1", "0.25", "0.5"],
-  BNB: ["0.06", "0.1", "0.25", "0.5"],
 };
 /** Below these, the fees eat too much: the bridge fee for a Rune, the payout fee for a real coin. */
 const MIN_USD = { rune: 25, real: 10 };
@@ -25,15 +25,15 @@ const DONE: SwapStatus[] = ["SUCCESS", "REFUNDED", "FAILED"];
 const SIDES: [string, string] = ["You leave", "They pick up about"];
 const WORDS = {
   title: "Leave it under the bench",
-  text: "Pay with BTC, ZEC or BNB and send someone the link. They pick it up as a BNBench coin, BTC, ZEC or BNB, and no public record ties the two together.",
+  text: "Pay with BNB, BTC or ZEC and send someone the link. They pick it up as a BNBench coin, BNB, BTC or ZEC, and no public record ties the two together.",
 };
 
 export function Leave() {
   const [coins, setCoins] = useState<Coin[]>();
   const [offline, setOffline] = useState(false);
   const [coin, setCoin] = useState<Coin>();
-  const [asset, setAsset] = useState<Asset>("BTC");
-  const [amount, setAmount] = useState("0.001");
+  const [asset, setAsset] = useState<Asset>("BNB");
+  const [amount, setAmount] = useState("0.1");
   const [refundTo, setRefundTo] = useState("");
   const refundInput = useRef<HTMLInputElement>(null);
   /** They pressed the button without a refund address: say what is missing instead of a button that stays grey. */
@@ -51,7 +51,7 @@ export function Leave() {
     setLeft(leftDrops());
     const open = (list: Coin[]) => {
       setCoins(list);
-      const all = benches(list, "BTC");
+      const all = benches(list, "BNB");
       const wanted = new URLSearchParams(location.search).get("coin")?.toLowerCase();
       setCoin(all.find((c) => c.token.toLowerCase() === wanted) ?? all[0]);
     };
@@ -179,7 +179,7 @@ export function Leave() {
             {error ? <span className="bad">{error}</span>
               : refundTo && !refundOk ? <span className="bad">This is not a {ADDRESS[asset].chain} address we can use.</span>
               : asked && !refundOk ? <span className="bad">Add {ADDRESS[asset].hint.replace("Your", "your")} first. If something fails, the money goes back there.</span>
-              : offline ? "BNBench is not answering, so only BTC, ZEC and BNB can be picked right now."
+              : offline ? "BNBench is not answering, so only BNB, BTC and ZEC can be picked right now."
               : coin?.token === asset ? `${needs(asset)} Same coin in and out is easier to match, so another coin hides more.`
               : needs(coin?.token ?? "")}
           </p>

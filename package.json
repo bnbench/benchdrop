@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Leave BTC, ZEC or BNB under a coin's bench. Whoever has the link picks up its Rune on Bitcoin. Core and server in Rust.",
+  "description": "Leave BNB, BTC or ZEC under a coin's bench. Whoever has the link picks up its Rune on Bitcoin. Core and server in Rust.",
   "scripts": {
     "build:wasm": "sh scripts/build-wasm.sh",
     "build": "npm run build:wasm && next build && PATH=$HOME/.cargo/bin:$PATH cargo build --locked --release -p benchdrop-server",
