@@ -1,0 +1,35 @@
+{
+  "name": "benchdrop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Leave BTC, ZEC or BNB under a coin's bench. Whoever has the link picks up its Rune on Bitcoin.",
+  "scripts": {
+    "dev": "next dev -p 3070",
+    "build": "next build",
+    "start": "next start -p 3070",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude test/fork.test.ts",
+    "test:fork": "vitest run test/fork.test.ts",
+    "check:near": "tsx --env-file-if-exists=.env scripts/check-near.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@scure/base": "^2.5.1",
+    "next": "^16.5.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.13"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

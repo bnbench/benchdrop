@@ -1,0 +1,288 @@
+"use client";
+import QRCode from "qrcode";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ADDRESS, walletFor } from "@/src/address";
+import { api, benches, chain, compact, explain, fromUnits, tag, toUnits, usd, type Coin, type Coins } from "@/src/client";
+import { courierOf, createDrop, isReal, toLink, vaultOf } from "@/src/link";
+import type { Asset, Quote, SwapStatus } from "@/src/near";
+import { estimatePickup } from "@/src/pickup";
+import { forgetLeft, leftDrops, saveLeft, type Left } from "@/src/store";
+import { Mirror } from "./Mirror";
+import { Copy, Steps, type StepState } from "./bits";
+import { CoinPicker } from "./CoinPicker";
+
+const PRESETS: Record<Asset, string[]> = {
+  BTC: ["0.0006", "0.001", "0.002", "0.005"],
+  ZEC: ["0.05", "0.1", "0.25", "0.5"],
+  BNB: ["0.06", "0.1", "0.25", "0.5"],
+};
+/** Below these, the fees eat too much: the bridge fee for a Rune, the payout fee for a real coin. */
+const MIN_USD = { rune: 25, real: 10 };
+const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE" };
+/** What the receiver has to have, said to the sender while it can still change the choice. */
+const needs = (bench: string) => `They will need ${walletFor(bench)}.`;
+const DONE: SwapStatus[] = ["SUCCESS", "REFUNDED", "FAILED"];
+
+const SIDES: [string, string] = ["You leave", "They pick up about"];
+const WORDS = {
+  title: "Leave it under the bench",
+  text: "Pay with BTC, ZEC or BNB and send someone the link. They pick it up as a BNBench coin, BTC, ZEC or BNB, and no public record ties the two together.",
+};
+
+export function Leave() {
+  const [coins, setCoins] = useState<Coin[]>();
+  const [offline, setOffline] = useState(false);
+  const [coin, setCoin] = useState<Coin>();
+  const [asset, setAsset] = useState<Asset>("BTC");
+  const [amount, setAmount] = useState("0.001");
+  const [refundTo, setRefundTo] = useState("");
+  const refundInput = useRef<HTMLInputElement>(null);
+  /** They pressed the button without a refund address: say what is missing instead of a button that stays grey. */
+  const [asked, setAsked] = useState(false);
+  const [price, setPrice] = useState<Quote>();
+  /** What would reach the receiver, after every fee. */
+  const [gets, setGets] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [drop, setDrop] = useState<Left>();
+  const [saved, setSaved] = useState(false);
+  const [left, setLeft] = useState<Left[]>([]);
+
+  useEffect(() => {
+    setLeft(leftDrops());
+    const open = (list: Coin[]) => {
+      setCoins(list);
+      const all = benches(list, "BTC");
+      const wanted = new URLSearchParams(location.search).get("coin")?.toLowerCase();
+      setCoin(all.find((c) => c.token.toLowerCase() === wanted) ?? all[0]);
+    };
+    api.coins().then((d: Coins) => open(d.coins), () => { setOffline(true); open([]); }); // picking up a real coin does not need BNBench
+  }, []);
+
+  const units = toUnits(asset, amount);
+  const refundOk = ADDRESS[asset].ok(refundTo.trim());
+
+  // A price for the amount, from a throwaway drop: nothing about the real one leaves the page before it is made.
+  useEffect(() => {
+    setPrice(undefined);
+    setGets(undefined);
+    setError("");
+    if (!units || !coin) return;
+    let stale = false;
+    const id = setTimeout(() => {
+      const throwaway = createDrop(coin.token);
+      const vault = vaultOf(throwaway).address;
+      const courier = courierOf(throwaway).address;
+      api.leave({ asset, amount: units.toString(), vault, refundTo: SAMPLE[asset], dry: true })
+        .then((p) => !stale && setPrice(p), (e) => !stale && setError(explain(e)));
+      const bench = coin.token;
+      const out = isReal(bench)
+        ? api.pickup({ asset, to: bench, amount: units.toString(), vault, recipient: SAMPLE[bench], dry: true })
+          .then((q) => `${Number(q.amountOutFormatted).toFixed(6)} ${bench}`)
+        : api.pickup({ asset, to: "BNB", amount: units.toString(), vault, recipient: courier, dry: true })
+          .then((q) => estimatePickup(chain, bench, BigInt(q.amountOut), courier))
+          .then((n) => Number(n / 10n ** 12n) / 1e6)
+          .then((n) => (n ? `${compact(n)} ${coin.symbol}` : undefined));
+      out.then((g) => !stale && setGets(g))
+        .catch(() => {}); // the page works without the estimate
+    }, 500);
+    return () => { stale = true; clearTimeout(id); };
+  }, [asset, units?.toString(), coin?.token]);
+
+  const real = !!coin && isReal(coin.token);
+  const min = real ? MIN_USD.real : MIN_USD.rune;
+  const small = price && Number(price.amountInUsd) < min * 0.97;
+
+  async function make() {
+    if (!units || !coin) return;
+    if (!refundOk) {
+      setAsked(true);
+      return refundInput.current?.focus();
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const fresh = createDrop(coin.token);
+      const quote = await api.leave({ asset, amount: units.toString(), vault: vaultOf(fresh).address, refundTo: refundTo.trim(), dry: false });
+      if (!quote.depositAddress) throw new Error("NO_DEPOSIT_ADDRESS");
+      const made: Left = {
+        link: toLink(location.origin, fresh), under: tag(coin), ...(gets ? { gets } : {}), asset, amount: fromUnits(asset, units),
+        depositAddress: quote.depositAddress, ...(quote.depositMemo ? { depositMemo: quote.depositMemo } : {}),
+        status: "PENDING_DEPOSIT", at: Date.now(),
+      };
+      saveLeft(made);
+      setLeft(leftDrops());
+      setSaved(false);
+      setDrop(made);
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const onStatus = useCallback((status: SwapStatus) => setDrop((d) => {
+    if (!d || d.status === status) return d;
+    const next = { ...d, status };
+    saveLeft(next);
+    setLeft(leftDrops());
+    return next;
+  }), []);
+
+  if (drop) return <Made drop={drop} saved={saved} onSaved={() => setSaved(true)} onStatus={onStatus} onNew={() => setDrop(undefined)} />;
+
+  return (
+    <>
+      <form onSubmit={(e) => { e.preventDefault(); void make(); }}>
+        <Mirror
+          {...WORDS}
+          sides={SIDES}
+          topLength={amount.length + asset.length + 1}
+          top={(
+            <label className="amount">
+              <span className="amount__grow" data-value={amount || "0"}>
+                <input aria-label={`Amount in ${asset}`} inputMode="decimal" autoComplete="off" size={1} maxLength={12} placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", ".").trim())} />
+              </span>
+              <span>{asset}</span>
+            </label>
+          )}
+          gets={gets ?? coin?.symbol}
+          under={gets ?? coin?.symbol ?? "bench"}
+          caption={small
+            ? <span className="bad">Leave at least {usd(min)}. Below that, fees eat too much of it.</span>
+            : price && coin
+              ? <>You pay {usd(price.amountInUsd)}. They get {real ? `real ${coin.symbol}` : "a Rune on Bitcoin"}, after all fees.</>
+              : units && !error ? "Pricing…" : "Type an amount"}
+        >
+          <div className="chips" role="group" aria-label="Common amounts">
+            {PRESETS[asset].map((p) => <button type="button" key={p} aria-pressed={p === amount} onClick={() => setAmount(p)}>{p}</button>)}
+          </div>
+          <div className="bar">
+            <fieldset className="bar__cell">
+              <legend>Pay with</legend>
+              <div className="seg">
+                {(Object.keys(PRESETS) as Asset[]).map((a) => (
+                  <label key={a}><input type="radio" name="asset" checked={a === asset} onChange={() => { setAsset(a); setAmount(PRESETS[a][1]!); setRefundTo(""); setAsked(false); }} /><span>{a}</span></label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="bar__cell">
+              <span className="bar__label">Under this coin</span>
+              {coins && coin ? <CoinPicker coins={benches(coins, asset)} value={coin} onPick={setCoin} /> : <span className="hint">Loading coins…</span>}
+            </div>
+            <label className="bar__cell">
+              <span className="bar__label">If it fails, send it back to</span>
+              <input ref={refundInput} value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder={ADDRESS[asset].hint} autoComplete="off" spellCheck={false} aria-invalid={(asked || !!refundTo) && !refundOk} />
+            </label>
+            <button className="btn btn--gold" disabled={busy || !price || !!small}>{busy ? "Making the link…" : "Make the link"}</button>
+          </div>
+          <p className="bar__note" role={error || ((asked || refundTo) && !refundOk) ? "alert" : undefined}>
+            {error ? <span className="bad">{error}</span>
+              : refundTo && !refundOk ? <span className="bad">This is not a {ADDRESS[asset].chain} address we can use.</span>
+              : asked && !refundOk ? <span className="bad">Add {ADDRESS[asset].hint.replace("Your", "your")} first. If something fails, the money goes back there.</span>
+              : offline ? "BNBench is not answering, so only BTC, ZEC and BNB can be picked right now."
+              : coin?.token === asset ? `${needs(asset)} Same coin in and out is easier to match, so another coin hides more.`
+              : needs(coin?.token ?? "")}
+          </p>
+        </Mirror>
+      </form>
+      {left.length > 0 && (
+        <section className="left" aria-labelledby="left">
+          <h2 id="left">Your drops</h2>
+          <p className="hint">Kept only in this browser. Anyone using it can open them.</p>
+          <ul>
+            {left.map((d) => (
+              <li key={d.link}>
+                <span><b>{d.amount} {d.asset}</b> under {d.under}<small>{new Date(d.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</small></span>
+                <span className="left__do">
+                  <Copy text={d.link} label="Copy link" className="btn btn--sm" />
+                  <button type="button" className="btn btn--sm" onClick={() => { setDrop(d); setSaved(true); scrollTo({ top: 0 }); }}>Open</button>
+                  <button type="button" className="btn btn--sm" onClick={() => {
+                    if (confirm("Forget this link? If nobody else has it, whatever is in the drop is lost.")) { forgetLeft(d.link); setLeft(leftDrops()); }
+                  }}>Forget</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** A drop whose link exists: save it, pay for it, then it sinks under the bench. */
+function Made({ drop, saved, onSaved, onStatus, onNew }: {
+  drop: Left; saved: boolean; onSaved: () => void; onStatus: (s: SwapStatus) => void; onNew: () => void;
+}) {
+  const [qr, setQr] = useState("");
+  const { status } = drop;
+  useEffect(() => {
+    QRCode.toString(drop.depositAddress, { type: "svg", margin: 1, color: { dark: "#131516", light: "#f1f3f5" } }).then(setQr, () => {});
+  }, [drop.depositAddress]);
+  useEffect(() => {
+    if (!saved || DONE.includes(status)) return;
+    const look = () => {
+      if (document.visibilityState === "visible")
+        api.status({ depositAddress: drop.depositAddress, ...(drop.depositMemo ? { depositMemo: drop.depositMemo } : {}) }).then(onStatus, () => {});
+    };
+    look();
+    const id = setInterval(look, 8_000);
+    return () => clearInterval(id);
+  }, [drop.depositAddress, drop.depositMemo, saved, status, onStatus]);
+
+  const sum = `${drop.amount} ${drop.asset}`;
+  const gets = drop.gets ?? drop.under.replace("$", "");
+  const above = { small: true, sides: SIDES, top: sum, topLength: sum.length, gets, under: gets };
+
+  if (!saved) return (
+    <Mirror {...above} title="Save the link first" text="It is the only key to the drop. If you lose it after paying, nobody can open it, including us.">
+      <div className="card">
+        <code className="secret">{drop.link}</code>
+        <Copy text={drop.link} label="Copy the link" className="btn btn--gold btn--wide" />
+        <button type="button" className="btn btn--wide" onClick={onSaved}>I saved it, show where to pay</button>
+        <p className="hint">A copy also stays in this browser, under Your drops.</p>
+      </div>
+    </Mirror>
+  );
+  if (status === "SUCCESS") return (
+    <Mirror title="It's under the bench" sides={["", "Under the bench"]} under={sum} caption={<>{sum} is waiting under <b>{drop.under}</b></>}>
+      <div className="card">
+        <p>Send the link to the person it is for, and to nobody else. {needs(drop.under)}</p>
+        <code className="secret">{drop.link}</code>
+        <Copy text={drop.link} label="Copy the link" className="btn btn--gold btn--wide" />
+        <button type="button" className="btn btn--wide" onClick={onNew}>Leave another</button>
+        <p className="hint">Changed your mind? Open the link yourself before they do.</p>
+      </div>
+    </Mirror>
+  );
+  if (status === "REFUNDED" || status === "FAILED") return (
+    <Mirror {...above} title={status === "REFUNDED" ? "It was sent back" : "The payment did not go through"}>
+      <div className="card">
+        <p>{status === "REFUNDED" ? "NEAR Intents could not accept the payment and returned it to your refund address. This link is empty." : "NEAR Intents reported a failure. Keep the link and the address below in case support asks for them."}</p>
+        {status === "FAILED" && <code className="secret">{drop.depositAddress}</code>}
+        <button type="button" className="btn btn--wide" onClick={onNew}>Leave another</button>
+      </div>
+    </Mirror>
+  );
+  const seen: StepState = status === "PENDING_DEPOSIT" || status === "INCOMPLETE_DEPOSIT" ? "now" : "done";
+  return (
+    <Mirror {...above} title="Send exactly this" text={`${sum} in one payment, on ${ADDRESS[drop.asset].chain}, from any wallet or exchange.`}>
+      <div className="card">
+        <div className="pay">
+          <div className="pay__qr" dangerouslySetInnerHTML={{ __html: qr }} />
+          <div>
+            <code className="secret">{drop.depositAddress}</code>
+            <Copy text={drop.depositAddress} label="Copy address" className="btn btn--sm" />
+            {drop.depositMemo && <p>Memo, required: <code>{drop.depositMemo}</code></p>}
+          </div>
+        </div>
+        {status === "INCOMPLETE_DEPOSIT" && <p className="error" role="alert">Less than {sum} arrived. Send the rest to the same address.</p>}
+        <Steps items={[
+          { label: "Payment seen", state: seen, detail: seen === "now" ? `Waiting for ${ADDRESS[drop.asset].chain}. You can close this page: the drop stays in Your drops.` : undefined },
+          { label: "Moved into the private balance", state: seen === "done" ? "now" : "todo" },
+          { label: "Ready to pick up", state: "todo" },
+        ]} />
+      </div>
+    </Mirror>
+  );
+}

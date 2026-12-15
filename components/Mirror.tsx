@@ -1,0 +1,43 @@
+import type { CSSProperties, ReactNode } from "react";
+import { toRunes } from "./bits";
+
+/** "678,978 BNBENCH": the figure in the plain face, because the display face draws an 8 like an hourglass. */
+function Figure({ text }: { text: string }) {
+  const at = text.lastIndexOf(" ");
+  return at < 0 ? text : <><span className="mirror__figure">{text.slice(0, at)}</span> {text.slice(at + 1)}</>;
+}
+
+/**
+ * Every screen of Benchdrop: what is above the line in letters, what is under the bench in runes, upside down.
+ * A sealed drop is only under the line. `children` is the thing to do next.
+ * All of it sits in one card, so it stands apart from the explanations further down the page.
+ */
+export function Mirror({ title, text, top, topLength, gets, under, sides, caption, small = false, children }: {
+  title: string;
+  text?: string | undefined;
+  /** Nothing here means the drop is still under the bench. */
+  top?: ReactNode;
+  topLength?: number;
+  /** What the other side receives, in letters anyone can read. The runes are then only its echo. */
+  gets?: string | undefined;
+  under: string;
+  sides: [above: string, under: string];
+  caption?: ReactNode;
+  small?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`mirror${small ? " mirror--small" : ""}${top ? "" : " mirror--sealed"}${gets ? " mirror--told" : ""}`}>
+      <h1>{title}</h1>
+      {text && <p className="mirror__text">{text}</p>}
+      <div className="mirror__card">
+        {top && <div className="mirror__top" style={{ "--len": Math.max(topLength ?? 8, 6) } as CSSProperties}>{top}</div>}
+        <div className="mirror__line" aria-hidden="true">{top && <span>{sides[0]}</span>}<span>{sides[1]}</span></div>
+        {gets && <p className="mirror__gets" style={{ "--len": Math.max(gets.length, 6) } as CSSProperties}><Figure text={gets} /></p>}
+        <div className="mirror__under" style={{ "--len": Math.max(under.length, 6) } as CSSProperties} aria-hidden="true">{toRunes(under)}</div>
+        {caption && <div className="mirror__caption">{caption}</div>}
+        {children}
+      </div>
+    </div>
+  );
+}
