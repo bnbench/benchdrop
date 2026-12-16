@@ -19,6 +19,13 @@ Entry for the BNB Privacy Hackathon (NEAR Intents, Confidential Intents track).
 - NEAR Intents' operators can see private balances. Anyone with the link, the sender included, can take the drop.
 - If BNBench refunds a crossing, the coins return to the courier, so the link must be kept until the Rune arrives.
 
+## Getting back to BNB
+
+The Rune is not stuck on Bitcoin. The receiver can bridge it back on BNBench (Bridge page, "To BNB Chain"): BNBench
+builds a Bitcoin transaction that sends the Rune to its custody address with a note naming their BNB Chain address,
+and after six confirmations the bridge releases the same number of tokens there. No BNBench fee, only the Bitcoin
+network fee. They then sell the tokens for BNB on the coin's page. Steps: https://bnbench.fun/docs/guides/bridge
+
 ## Status (2026-12-15)
 
 - The core and the server are Rust. The page is React (Next.js, exported as static files) and runs the Rust core as

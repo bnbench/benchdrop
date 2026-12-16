@@ -288,6 +288,7 @@ function Crossed({ crossing, coin }: { crossing: Crossing; coin?: Coin | undefin
         ]} />
         {!arrived && <p className="hint">You can close this page. Keep the link until the Rune arrives: if the crossing is ever sent back, the link is how you get the coins.</p>}
         {coin && <a className="btn btn--wide" href={`https://bnbench.fun/coin/${coin.token}`}>See ${coin.symbol} on BNBench</a>}
+        <p className="hint">To turn it back into BNB, bridge it to BNB Chain on BNBench, then sell it there. <a href="https://bnbench.fun/docs/guides/bridge" target="_blank" rel="noreferrer">How to bridge back</a></p>
       </div>
     </Mirror>
   );
