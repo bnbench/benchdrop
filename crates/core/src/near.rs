@@ -20,12 +20,13 @@ pub enum Asset {
     Btc,
     Zec,
     Bnb,
+    Sol,
 }
 
 impl Asset {
-    pub const ALL: [Asset; 3] = [Asset::Btc, Asset::Zec, Asset::Bnb];
+    pub const ALL: [Asset; 4] = [Asset::Btc, Asset::Zec, Asset::Bnb, Asset::Sol];
 
-    /// Exactly `BTC`, `ZEC` or `BNB`.
+    /// Exactly `BTC`, `ZEC`, `BNB` or `SOL`.
     pub fn parse(s: &str) -> Option<Asset> {
         Asset::ALL.into_iter().find(|a| a.name() == s)
     }
@@ -35,6 +36,7 @@ impl Asset {
             Asset::Btc => "BTC",
             Asset::Zec => "ZEC",
             Asset::Bnb => "BNB",
+            Asset::Sol => "SOL",
         }
     }
 
@@ -45,6 +47,7 @@ impl Asset {
             Asset::Btc => "1cs_v1:btc:native:coin",
             Asset::Zec => "nep141:zec.omft.near",
             Asset::Bnb => "nep141:bnb.omdep.near",
+            Asset::Sol => "nep141:sol.omft.near",
         }
     }
 
@@ -52,6 +55,7 @@ impl Asset {
         match self {
             Asset::Btc | Asset::Zec => 8,
             Asset::Bnb => 18,
+            Asset::Sol => 9,
         }
     }
 
@@ -61,6 +65,7 @@ impl Asset {
             Asset::Btc => "nep141:nbtc.bridge.near",
             Asset::Zec => "nep141:zec.omft.near",
             Asset::Bnb => "nep141:bnb.omdep.near",
+            Asset::Sol => "nep141:sol.omft.near",
         }
     }
 

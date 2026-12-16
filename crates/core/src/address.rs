@@ -12,6 +12,8 @@ pub fn address_ok(asset: Asset, s: &str) -> bool {
         // Transparent addresses only: t1 and t3.
         Asset::Zec => base58(s, 22, &[&[0x1c, 0xb8], &[0x1c, 0xbd]]),
         Asset::Bnb => is_evm_address(s, true) && !s[2..].bytes().all(|b| b == b'0'),
+        // A Solana address is a 32-byte key in plain Base58, with no checksum.
+        Asset::Sol => (32..=44).contains(&s.len()) && bs58::decode(s).into_vec().is_ok_and(|b| b.len() == 32),
     }
 }
 

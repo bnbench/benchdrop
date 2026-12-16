@@ -76,7 +76,8 @@ fn same_verdict_on_every_address() {
     let cases = V["addresses"].as_array().unwrap();
     for c in cases {
         let a = s(&c["s"]);
-        for asset in Asset::ALL {
+        // the vectors come from the old TypeScript core, which had no SOL: see sol_addresses
+        for asset in Asset::ALL.into_iter().filter(|a| c.get(a.name()).is_some()) {
             assert_eq!(address_ok(asset, a), c[asset.name()].as_bool().unwrap(), "{} {a:?}", asset.name());
         }
         match taproot_program(a) {
@@ -108,4 +109,23 @@ fn same_reading_of_a_private_balance() {
         assert_eq!(got, want);
     }
     let _ = U256::ZERO;
+}
+
+#[test]
+fn sol_addresses() {
+    for ok in ["9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "11111111111111111111111111111111"] {
+        assert!(address_ok(Asset::Sol, ok), "{ok}");
+    }
+    for bad in [
+        "",
+        "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYd",
+        "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM1",
+        "0WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+        "0x1168c69d4c7e961Af6d22c63205088C02323c0bE",
+        "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+    ] {
+        assert!(!address_ok(Asset::Sol, bad), "{bad}");
+    }
+    assert_eq!(Asset::parse("SOL"), Some(Asset::Sol));
+    assert_eq!(Asset::Sol.decimals(), 9);
 }

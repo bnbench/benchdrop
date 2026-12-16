@@ -18,6 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tower::ServiceExt;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -30,6 +31,8 @@ const CONNECT: [&str; 6] = [
     "https://bsc-dataseed.bnbchain.org",
     "https://bsc-rpc.publicnode.com",
 ];
+/// Other pages that may use the NEAR routes: BNBench's Satoshi Launch pays for a launch from a private balance.
+const PARTNERS: [&str; 2] = ["https://bnbench.fun", "https://testnet.bnbench.fun"];
 const WINDOW: Duration = Duration::from_secs(60);
 const COINS_FOR: Duration = Duration::from_secs(30);
 
@@ -170,6 +173,10 @@ mod read {
     pub fn dry(b: &Body) -> bool {
         b.get("dry") != Some(&Value::Bool(false))
     }
+    /// `exact: true`: the amount is what the recipient gets, not what leaves the private balance.
+    pub fn exact(b: &Body) -> bool {
+        b.get("exact") == Some(&Value::Bool(true))
+    }
 }
 
 async fn leave(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
@@ -190,6 +197,9 @@ async fn pickup(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: S
         let near = app.partner()?;
         let (asset, amount, vault, recipient) =
             (read::asset(&b, "asset")?, read::amount(&b)?, read::evm(&b, "vault")?, read::payee(&b, to)?);
+        if read::exact(&b) {
+            return Ok(near.quote_pickup_exact_out(asset, to, amount, vault, recipient, read::dry(&b)).await?);
+        }
         Ok(near.quote_pickup(asset, to, amount, vault, recipient, read::dry(&b)).await?)
     })
     .await
@@ -324,12 +334,20 @@ fn router(app: Shared) -> Router {
     let set = |name: &'static str, value: HeaderValue| {
         SetResponseHeaderLayer::overriding(HeaderName::from_static(name), value)
     };
-    Router::new()
+    let partners = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(PARTNERS.map(HeaderValue::from_static)))
+        .allow_methods([axum::http::Method::POST])
+        .allow_headers([header::CONTENT_TYPE])
+        .max_age(Duration::from_secs(3_600));
+    let near = Router::new()
         .route("/api/near/leave", post(leave))
         .route("/api/near/pickup", post(pickup))
         .route("/api/near/intent", post(intent))
         .route("/api/near/submit", post(submit))
         .route("/api/near/status", post(status))
+        .layer(partners);
+    Router::new()
+        .merge(near)
         .route("/api/crossings", post(crossings))
         .route("/api/coins", get(coins))
         .fallback(site)

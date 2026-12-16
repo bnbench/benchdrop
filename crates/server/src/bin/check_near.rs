@@ -46,6 +46,7 @@ async fn main() {
         (Btc, 200_000, "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"),
         (Zec, 50_000_000, "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs"),
         (Bnb, 10u128.pow(17), courier.as_str()),
+        (Sol, 100_000_000, "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"),
     ] {
         check(
             &format!("leave {}", asset.name()),
@@ -56,6 +57,14 @@ async fn main() {
         check(
             &format!("pick up a {} drop", asset.name()),
             async { price(near.quote_pickup(asset, Bnb, amount, &v, &courier, true).await?) }.await,
+        );
+    }
+    // Satoshi Launch: exactly 0.006 BNB at the one-time wallet, paid from a private balance
+    for asset in [Sol, Zec, Bnb] {
+        check(
+            &format!("exactly 0.006 BNB from a {} balance", asset.name()),
+            async { price(near.quote_pickup_exact_out(asset, Bnb, 6 * 10u128.pow(15), &v, &courier, true).await?) }
+                .await,
         );
     }
     for (to, recipient) in
