@@ -249,19 +249,25 @@ impl NearIntents {
         serde_json::from_value(answer["balances"].clone()).map_err(|_| Error::Network("unreadable balances".into()))
     }
 
-    /// Public coins in, the drop's private balance out. `dry` asks for a price only.
+    /// Public coins in, the drop's private balance out. `dry` asks for a price only. A refund goes to `refund_to`
+    /// on the coin's own chain, or with `None` into the private balance itself, so no address of the payer is asked.
     pub async fn quote_leave(
         &self,
         asset: Asset,
         amount: u128,
         vault: &str,
-        refund_to: &str,
+        refund_to: Option<&str>,
         dry: bool,
     ) -> Result<Value> {
+        let vault = vault.to_lowercase();
+        let (refund_type, refund_to) = match refund_to {
+            Some(to) => ("ORIGIN_CHAIN", to.to_owned()),
+            None => ("CONFIDENTIAL_INTENTS", vault.clone()),
+        };
         self.quote(json!({
             "originAsset": asset.id(), "destinationAsset": asset.id(), "amount": amount.to_string(), "dry": dry,
-            "depositType": "ORIGIN_CHAIN", "refundType": "ORIGIN_CHAIN", "refundTo": refund_to,
-            "recipientType": "CONFIDENTIAL_INTENTS", "recipient": vault.to_lowercase(),
+            "depositType": "ORIGIN_CHAIN", "refundType": refund_type, "refundTo": refund_to,
+            "recipientType": "CONFIDENTIAL_INTENTS", "recipient": vault,
         }))
         .await
     }

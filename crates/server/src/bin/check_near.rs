@@ -50,7 +50,7 @@ async fn main() {
     ] {
         check(
             &format!("leave {}", asset.name()),
-            async { price(near.quote_leave(asset, amount, &v, refund, true).await?) }.await,
+            async { price(near.quote_leave(asset, amount, &v, Some(refund), true).await?) }.await,
         );
     }
     for (asset, amount) in [(Btc, 200_000), (Bnb, 10u128.pow(17)), (Zec, 50_000_000)] {
@@ -59,7 +59,11 @@ async fn main() {
             async { price(near.quote_pickup(asset, Bnb, amount, &v, &courier, true).await?) }.await,
         );
     }
-    // Satoshi Launch: exactly 0.006 BNB at the one-time wallet, paid from a private balance
+    // Satoshi Launch: SOL in with refunds into the private balance, then exactly 0.006 BNB at the one-time wallet
+    check(
+        "leave SOL, refunds to the private balance",
+        async { price(near.quote_leave(Sol, 30_000_000, &v, None, true).await?) }.await,
+    );
     for asset in [Sol, Zec, Bnb] {
         check(
             &format!("exactly 0.006 BNB from a {} balance", asset.name()),

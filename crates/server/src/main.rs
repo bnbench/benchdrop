@@ -183,8 +183,12 @@ async fn leave(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: St
     let app = &*app;
     guarded(app, &uri, &headers, text, 40, |b| async move {
         let near = app.partner()?;
-        let (asset, amount, vault, refund_to) =
-            (read::asset(&b, "asset")?, read::amount(&b)?, read::evm(&b, "vault")?, read::text(&b, "refundTo")?);
+        let (asset, amount, vault) = (read::asset(&b, "asset")?, read::amount(&b)?, read::evm(&b, "vault")?);
+        // no refundTo: refunds go into the private balance (Satoshi Launch asks for no address of the payer)
+        let refund_to = match b.get("refundTo") {
+            None | Some(Value::Null) => None,
+            _ => Some(read::text(&b, "refundTo")?),
+        };
         Ok(near.quote_leave(asset, amount, vault, refund_to, read::dry(&b)).await?)
     })
     .await
