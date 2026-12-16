@@ -107,11 +107,7 @@ impl Drop {
     }
 
     fn derive(&self, role: &str) -> Result<Key> {
-        let mut key = [0; 32];
-        Hkdf::<Sha256>::new(None, &self.secret)
-            .expand(format!("benchdrop/v1/{role}").as_bytes(), &mut key)
-            .map_err(|_| code("BAD_KEY"))?;
-        SigningKey::from_bytes(&key.into()).map(Key).map_err(|_| code("BAD_KEY"))
+        Key::derive(&self.secret, &format!("benchdrop/v1/{role}"))
     }
 }
 
@@ -126,6 +122,14 @@ fn site(origin: &str) -> &str {
 pub struct Key(SigningKey);
 
 impl Key {
+    /// The key HKDF-SHA256 (no salt) makes from `secret` for `info`. Other apps on this core pick their own `info`,
+    /// so their keys never match a drop's.
+    pub fn derive(secret: &[u8], info: &str) -> Result<Key> {
+        let mut key = [0; 32];
+        Hkdf::<Sha256>::new(None, secret).expand(info.as_bytes(), &mut key).map_err(|_| code("BAD_KEY"))?;
+        SigningKey::from_bytes(&key.into()).map(Key).map_err(|_| code("BAD_KEY"))
+    }
+
     pub fn address(&self) -> Address {
         let point = self.0.verifying_key().to_encoded_point(false);
         Address::from_slice(&keccak256(&point.as_bytes()[1..])[12..])

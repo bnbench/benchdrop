@@ -272,16 +272,37 @@ impl NearIntents {
         recipient: &str,
         dry: bool,
     ) -> Result<Value> {
-        self.quote(json!({
+        self.quote(Self::pickup_body(asset, to, amount, vault, recipient, dry)).await
+    }
+
+    /// Like [`Self::quote_pickup`], but `amount` is what `recipient` gets, in `to`'s units. The quote's `amountIn`
+    /// says what leaves the private balance; whatever is not needed stays there.
+    pub async fn quote_pickup_exact_out(
+        &self,
+        asset: Asset,
+        to: Asset,
+        amount: u128,
+        vault: &str,
+        recipient: &str,
+        dry: bool,
+    ) -> Result<Value> {
+        let mut body = Self::pickup_body(asset, to, amount, vault, recipient, dry);
+        body["swapType"] = "EXACT_OUTPUT".into();
+        self.quote(body).await
+    }
+
+    fn pickup_body(asset: Asset, to: Asset, amount: u128, vault: &str, recipient: &str, dry: bool) -> Value {
+        json!({
             "originAsset": asset.id(), "destinationAsset": to.id(), "amount": amount.to_string(), "dry": dry,
             "depositType": "CONFIDENTIAL_INTENTS", "refundType": "CONFIDENTIAL_INTENTS", "refundTo": vault.to_lowercase(),
             "recipientType": "DESTINATION_CHAIN", "recipient": recipient,
-        }))
-        .await
+        })
     }
 
     async fn quote(&self, mut body: Value) -> Result<Value> {
-        body["swapType"] = "EXACT_INPUT".into();
+        if body.get("swapType").is_none() {
+            body["swapType"] = "EXACT_INPUT".into();
+        }
         body["slippageTolerance"] = 100.into();
         body["deadline"] = iso(now_ms() + 24 * 3_600_000).into();
         Ok(self.call("/quote", Some(body), None).await?["quote"].take())
