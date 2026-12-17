@@ -14,10 +14,11 @@ const PRESETS: Record<Asset, string[]> = {
   BNB: ["0.06", "0.1", "0.25", "0.5"],
   BTC: ["0.0006", "0.001", "0.002", "0.005"],
   ZEC: ["0.05", "0.1", "0.25", "0.5"],
+  SOL: ["0.5", "0.75", "1.5", "3"],
 };
 /** Below these, the fees eat too much: the bridge fee for a Rune, the payout fee for a real coin. */
 const MIN_USD = { rune: 25, real: 10 };
-const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE" };
+const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE", SOL: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" };
 /** What the receiver has to have, said to the sender while it can still change the choice. */
 const needs = (bench: string) => `They will need ${walletFor(bench)}.`;
 const DONE: SwapStatus[] = ["SUCCESS", "REFUNDED", "FAILED"];
@@ -25,7 +26,7 @@ const DONE: SwapStatus[] = ["SUCCESS", "REFUNDED", "FAILED"];
 const SIDES: [string, string] = ["You leave", "They pick up about"];
 const WORDS = {
   title: "Leave it under the bench",
-  text: "Pay with BNB, BTC or ZEC and send someone the link. They pick it up as a BNBench coin, BNB, BTC or ZEC, and no public record ties the two together.",
+  text: "Pay with BNB, BTC, ZEC or SOL and send someone the link. They pick it up as a BNBench coin, BNB, BTC, ZEC or SOL, and no public record ties the two together.",
 };
 
 export function Leave() {
@@ -179,7 +180,7 @@ export function Leave() {
             {error ? <span className="bad">{error}</span>
               : refundTo && !refundOk ? <span className="bad">This is not a {ADDRESS[asset].chain} address we can use.</span>
               : asked && !refundOk ? <span className="bad">Add {ADDRESS[asset].hint.replace("Your", "your")} first. If something fails, the money goes back there.</span>
-              : offline ? "BNBench is not answering, so only BNB, BTC and ZEC can be picked right now."
+              : offline ? "BNBench is not answering, so only BNB, BTC, ZEC and SOL can be picked right now."
               : coin?.token === asset ? `${needs(asset)} Same coin in and out is easier to match, so another coin hides more.`
               : needs(coin?.token ?? "")}
           </p>

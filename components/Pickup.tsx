@@ -24,7 +24,7 @@ type Doing = "unlocking" | Step;
 /** Enough BNB for the bridge fee and gas, with something left to buy. */
 const WORTH_RESUMING = 4n * 10n ** 15n;
 /** Stands in for the receiver's address until they type it, to ask for a price. */
-const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE" };
+const SAMPLE: Record<Asset, string> = { BTC: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", ZEC: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", BNB: "0x1168c69d4c7e961Af6d22c63205088C02323c0bE", SOL: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Pickup() {

@@ -1,6 +1,6 @@
 # Benchdrop
 
-Leave BNB, BTC or ZEC under a coin's bench on BNBench. Whoever has the link picks up that coin's Rune on Bitcoin.
+Leave BNB, BTC, ZEC or SOL under a coin's bench on BNBench. Whoever has the link picks up that coin's Rune on Bitcoin.
 Entry for the BNB Privacy Hackathon (NEAR Intents, Confidential Intents track).
 
 ## How a drop moves
@@ -31,7 +31,7 @@ network fee. They then sell the tokens for BNB on the coin's page. Steps: https:
 - The core and the server are Rust. The page is React (Next.js, exported as static files) and runs the Rust core as
   WebAssembly: the drop's keys are made, used and kept only inside it.
 - Leave and Pick up pages work in a browser. Leaving gets real deposit addresses from NEAR Intents.
-- A drop can be picked up as a BNBench coin (its Rune, over the bridge) or as real BNB, BTC or ZEC, paid by NEAR Intents
+- A drop can be picked up as a BNBench coin (its Rune, over the bridge) or as real BNB, BTC, ZEC or SOL, paid by NEAR Intents
   straight to the receiver. Both are tested in a browser with NEAR's payout imitated.
 - Picking up a Rune is tested from the private balance's signature to the Rune withdrawal request, on a local fork of BNB Chain
   mainnet with the NEAR payout imitated.

@@ -12,7 +12,7 @@ const runic = Noto_Sans_Runic({ subsets: ["runic"], weight: "400", variable: "--
 
 export const metadata: Metadata = {
   title: { default: "Benchdrop by BNBench", template: "%s | Benchdrop" },
-  description: "Leave BNB, BTC or ZEC under a coin's bench. Whoever has the link picks up the coin, or BNB, BTC or ZEC.",
+  description: "Leave BNB, BTC, ZEC or SOL under a coin's bench. Whoever has the link picks up the coin, or BNB, BTC, ZEC or SOL.",
   icons: { icon: "/mark.svg" },
   referrer: "no-referrer",
   // Kept out of search results while it is being tested with real money.

@@ -14,6 +14,8 @@ export const ADDRESS: Record<Asset, {
   // Transparent addresses only: t1 and t3. The checks themselves are in the Rust core, checksums included.
   ZEC: { chain: "Zcash", hint: "Your Zcash address, starting with t", starts: "t1…", wallet: "a Zcash wallet with an address starting with t, like Trust Wallet or Exodus", wait: "a few minutes", ok: (s) => addressOk("ZEC", s) },
   BNB: { chain: "BNB Chain", hint: "Your BNB Chain address", starts: "0x…", wallet: "a BNB Chain wallet, like MetaMask or Trust Wallet", wait: "about a minute", ok: (s) => addressOk("BNB", s) },
+  // No prefix and no checksum on Solana: the core checks it is a 32-byte key in Base58.
+  SOL: { chain: "Solana", hint: "Your Solana address", starts: "Your Solana address", wallet: "a Solana wallet, like Phantom or Solflare", wait: "about a minute", ok: (s) => addressOk("SOL", s) },
 };
 
 const RUNE_WALLET = "a Bitcoin wallet that supports Runes, like Xverse or UniSat";

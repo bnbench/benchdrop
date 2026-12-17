@@ -16,7 +16,7 @@ export function How() {
       <p>Yes, their own one, to receive the money. They only paste its address. Which wallet depends on the coin you choose:</p>
       <dl className="facts">
         <div><dt>$BNBENCH or another BNBench coin</dt><dd>{capital(walletFor(""))} The coin arrives on Bitcoin, where it is called a Rune.</dd></div>
-        {(["BNB", "BTC", "ZEC"] as const).map((a) => <div key={a}><dt>{a}</dt><dd>{capital(ADDRESS[a].wallet)}</dd></div>)}
+        {(["BNB", "BTC", "ZEC", "SOL"] as const).map((a) => <div key={a}><dt>{a}</dt><dd>{capital(ADDRESS[a].wallet)}</dd></div>)}
       </dl>
     </section>
   );
