@@ -3,6 +3,7 @@ import { Caesar_Dressing, JetBrains_Mono, Noto_Sans_Runic, Space_Grotesk } from 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { AddressLink } from "@/components/Invite";
 import { Water } from "@/components/Water";
 
 const sans = Space_Grotesk({ subsets: ["latin"], variable: "--nf-sans", display: "swap" });
@@ -32,6 +33,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span className="brand__beta">Beta</span>
           </Link>
           <nav>
+            <AddressLink />
             <a href="https://bnbench.fun/coins">Coins on BNBench</a>
           </nav>
         </header>

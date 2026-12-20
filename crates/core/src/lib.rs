@@ -5,6 +5,7 @@
 //! - [`address`]: which addresses money may be sent to, checksums included.
 //! - [`near`]: NEAR Intents, and the check on what a drop's key agrees to sign.
 //! - [`pickup`]: buying a BNBench coin and sending it to Bitcoin as a Rune.
+//! - [`sealed`]: Benchdrop addresses, and drops sealed so that only one can open them.
 
 pub mod abi;
 pub mod address;
@@ -14,6 +15,7 @@ pub mod http;
 pub mod link;
 pub mod near;
 pub mod pickup;
+pub mod sealed;
 pub mod time;
 
 pub use alloy_primitives;

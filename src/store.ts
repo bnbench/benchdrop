@@ -13,6 +13,8 @@ export interface Left {
   depositMemo?: string;
   status: SwapStatus;
   at: number;
+  /** The Benchdrop address it is sealed for. The link is then only the sender's way to take it back. */
+  to?: string;
 }
 const KEY = "benchdrop:left";
 
@@ -46,5 +48,25 @@ export function findTaken(vault: string): Taken | undefined {
     return (JSON.parse(localStorage.getItem(taken(vault)) ?? "null") as Taken | null) ?? undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** The Benchdrop address last opened here. It is public: the passkey, not this, is what opens its drops. */
+const MINE = "benchdrop:address";
+export const ADDRESS_MADE = "benchdrop:address";
+export function myAddress(): string | undefined {
+  try {
+    return localStorage.getItem(MINE) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+export function saveMyAddress(id: string): void {
+  try {
+    localStorage.setItem(MINE, id);
+    // The header and the invitations change their words the moment there is an address.
+    dispatchEvent(new Event(ADDRESS_MADE));
+  } catch {
+    // Private windows may refuse: the address still works, it is just not remembered.
   }
 }

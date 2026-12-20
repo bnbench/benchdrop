@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ADDRESS, walletFor } from "../src/address";
 import { BNBENCH_COIN, benches, fromUnits, REAL, tag, toUnits, type Coin } from "../src/client";
-import { newDrop, openDrop, ready, taprootProgram } from "../src/core";
+import { addressFromSeed, addressId, newDrop, openDrop, openSealed, ready, sealDrop, taprootProgram } from "../src/core";
 
 beforeAll(() => ready(readFileSync(new URL("../src/wasm/core_bg.wasm", import.meta.url))));
 
@@ -61,4 +61,46 @@ describe("the page", () => {
   it.each([
     ["BTC", 100_000n, "0.001"], ["BNB", 10n ** 18n, "1"], ["BNB", 123_456_789_123_456_789n, "0.12345678"], ["BTC", 0n, "0"], ["ZEC", 1n, "0.00000001"], ["SOL", 1_500_000_000n, "1.5"], ["SOL", 10n, "0.00000001"],
   ] as const)("writes %s %s as %s", (a, units, text) => expect(fromUnits(a, units)).toBe(text));
+});
+
+describe("sealed drops", () => {
+  const seed = (n: number) => new Uint8Array(32).fill(n);
+  // location.origin is where an opened drop's link points: the page sets it, a test has to.
+  beforeAll(() => { (globalThis as { location?: unknown }).location ??= { origin: "https://drop.example" }; });
+
+  it("makes the same address from the same passkey bytes, and another from others", async () => {
+    const [a, again, b] = await Promise.all([addressFromSeed(seed(1)), addressFromSeed(seed(1)), addressFromSeed(seed(2))]);
+    expect(a).toEqual(again);
+    expect(a.id).toMatch(/^[1-9A-HJ-NP-Za-km-z]{28,34}$/);
+    expect(b.id).not.toBe(a.id);
+    expect(await addressId(a.lock, a.read)).toBe(a.id);
+    expect(Buffer.from(a.lock, "base64url")).toHaveLength(1216);
+  });
+  it("matches the address the second implementation makes (crates/core/tests/sealed-vectors.json)", async () => {
+    const [v] = JSON.parse(readFileSync(new URL("../crates/core/tests/sealed-vectors.json", import.meta.url), "utf8")) as { seed: string; id: string; token: string }[];
+    const a = await addressFromSeed(Buffer.from(v!.seed, "hex"));
+    expect([a.id, a.token]).toEqual([v!.id, v!.token]);
+  });
+  it("seals a drop that only its address opens, to the same link", async () => {
+    const [ana, eve] = await Promise.all([addressFromSeed(seed(3)), addressFromSeed(seed(4))]);
+    const drop = await newDrop("https://drop.example", BNBENCH_COIN);
+    const sealed = await sealDrop(ana, drop.link);
+    expect(sealed).not.toContain(drop.link.split(".").pop());
+    expect(Buffer.from(sealed, "base64url").toString("latin1")).not.toContain(drop.link.split(".").pop());
+    const opened = await openSealed(seed(3), sealed);
+    expect(opened).toMatchObject({ link: drop.link, bench: BNBENCH_COIN });
+    expect(Math.abs(opened!.at - Date.now())).toBeLessThan(5_000);
+    expect(await openSealed(seed(4), sealed)).toBeUndefined();
+    expect(await openSealed(seed(3), sealed.slice(0, -2))).toBeUndefined();
+    expect(await openSealed(seed(3), "not a sealed drop")).toBeUndefined();
+    expect(await sealDrop(ana, drop.link)).not.toBe(sealed);
+    expect(eve.id).not.toBe(ana.id);
+  });
+  it("refuses to seal under a lock that is not the address's own", async () => {
+    const [ana, eve] = await Promise.all([addressFromSeed(seed(5)), addressFromSeed(seed(6))]);
+    const { link } = await newDrop("https://drop.example", "BTC");
+    await expect(sealDrop({ id: ana.id, lock: eve.lock, read: eve.read }, link)).rejects.toThrow("BAD_ADDRESS");
+    await expect(sealDrop({ id: ana.id, lock: ana.lock, read: eve.read }, link)).rejects.toThrow("BAD_ADDRESS");
+    await expect(sealDrop(ana, "https://drop.example/pickup#1.BTC.short")).rejects.toThrow("BAD_LINK");
+  });
 });

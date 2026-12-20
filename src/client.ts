@@ -1,4 +1,4 @@
-import { DECIMALS, isReal, type Asset, type Bench, type Quote, type SwapStatus } from "./core";
+import { DECIMALS, isReal, type Asset, type Bench, type Lock, type Quote, type SwapStatus } from "./core";
 
 export interface Coin { token: Bench; name: string; symbol: string; imageUri: string | null; runeName: string | null; priceBtcb: string }
 
@@ -33,6 +33,12 @@ export const api = {
   pickup: (b: { asset: Asset; to: Asset; amount: string; vault: string; recipient: string; dry: boolean }) => post<Quote>("/api/near/pickup", b),
   status: async (b: { depositAddress: string; depositMemo?: string }) => (await post<{ status: SwapStatus }>("/api/near/status", b)).status,
   crossings: (courier: string) => post<Crossing[]>("/api/crossings", { courier }),
+  /** Keeps an address's public lock on the server, and answers with the address it hashes to. */
+  addressNew: async (b: { lock: string; read: string }) => (await post<{ id: string }>("/api/address/new", b)).id,
+  address: (id: string) => post<Omit<Lock, "id">>("/api/address", { id }),
+  sealedLeave: (b: { id: string; sealed: string }) => post<object>("/api/sealed/leave", b),
+  sealedList: async (b: { id: string; token: string }) => (await post<{ sealed: { name: string; sealed: string }[] }>("/api/sealed/list", b)).sealed,
+  sealedForget: (b: { id: string; token: string; names: string[] }) => post<object>("/api/sealed/forget", b),
 };
 
 /** "0.0012" to its smallest units, or null when it is not a positive amount with at most the coin's decimals. */
@@ -74,6 +80,16 @@ export function explain(e: unknown): string {
     UNEXPECTED_INTENT: "The transfer we were asked to sign did not match this drop, so nothing was signed. Try again.",
     SLOW_DOWN: "Too many tries in a minute. Wait a moment, then try again.",
     NOT_CONFIGURED: "Benchdrop is not connected to NEAR Intents on this server.",
+    NO_ADDRESS: "There is no Benchdrop address behind this link. Ask them to copy it again.",
+    BAD_ID: "This address link is incomplete. Ask them to copy the whole link again.",
+    BAD_ADDRESS: "The lock we were given does not belong to this address, so nothing was sealed. Try again later.",
+    INBOX_FULL: "This address has too many drops waiting. Ask them to open their address and clear some, then try again.",
+    FULL: "No new addresses can be made right now. Try again later.",
+    NO_PASSKEYS: "This browser cannot use passkeys. Open this page in Safari or Chrome on your phone or computer.",
+    NO_PRF: "Your passkey was made, but this device cannot use it to lock drops yet. Update your phone or browser, or try another device. You can delete the Benchdrop passkey in your password settings.",
+    NO_CHECK: "Your device handed over the passkey without checking it is you: no PIN, fingerprint or face. Benchdrop does not open an address that way. Turn on a PIN or screen lock for passkeys on this device, then try again.",
+    PASSKEY_STOPPED: "The passkey step was cancelled or timed out. Nothing was changed. Try again.",
+    PASSKEY_FAILED: "Your device could not use a passkey here. Try again, or try another browser.",
   };
   if (known[code]) return known[code];
   if (/liquidity/i.test(code)) return "NEAR Intents has no price for this amount right now. Try another amount or coin.";

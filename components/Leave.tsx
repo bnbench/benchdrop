@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ADDRESS, walletFor } from "@/src/address";
 import { api, benches, compact, explain, fromUnits, tag, toUnits, usd, type Coin, type Coins } from "@/src/client";
-import { estimatePickup, isReal, newDrop, type Asset, type Quote, type SwapStatus } from "@/src/core";
+import { addressId, estimatePickup, isReal, newDrop, sealDrop, type Asset, type Lock, type Quote, type SwapStatus } from "@/src/core";
 import { useCore } from "@/src/use-core";
 import { forgetLeft, leftDrops, saveLeft, type Left } from "@/src/store";
 import { Mirror } from "./Mirror";
@@ -28,8 +28,35 @@ const WORDS = {
   title: "Leave it under the bench",
   text: "Pay with BNB, BTC, ZEC or SOL and send someone the link. They pick it up as a BNBench coin, BNB, BTC, ZEC or SOL, and no public record ties the two together.",
 };
+const SEALED = {
+  title: "Leave it sealed for them",
+  text: "Pay with BNB, BTC, ZEC or SOL. Only the owner of this Benchdrop address can open it, so there is no link to send and nothing to leak.",
+};
+const SEALED_HOME = {
+  title: "Leave it sealed for them",
+  text: "Pay with BNB, BTC, ZEC or SOL. Only the owner of the Benchdrop address you paste can open it, so there is no link to send and nothing to leak.",
+};
+/** The address in what somebody pasted: the whole link, or only its end. */
+const addressIn = (text: string) => {
+  const id = text.trim().slice(text.trim().lastIndexOf("#") + 1);
+  return /^[1-9A-HJ-NP-Za-km-z]{28,34}$/.test(id) ? id : undefined;
+};
+const short = (id: string) => `${id.slice(0, 6)}…${id.slice(-4)}`;
 
-export function Leave() {
+/** `sealed`: the page was opened from a Benchdrop address (after the #), and the drop is sealed for it. */
+export function Leave({ sealed = false }: { sealed?: boolean }) {
+  /** The address's lock, once this browser has checked it is that address's own. */
+  const [to, setTo] = useState<Lock>();
+  const [noAddress, setNoAddress] = useState("");
+  /** On the front page the sender chooses. Sealed comes first: it is the one that cannot leak. */
+  const [mode, setMode] = useState<"sealed" | "link">("sealed");
+  const sealing = sealed || mode === "sealed";
+  const [toText, setToText] = useState("");
+  const [toError, setToError] = useState("");
+  const toInput = useRef<HTMLInputElement>(null);
+  /** They pressed the button without an address. */
+  const [askedTo, setAskedTo] = useState(false);
+  const [origin, setOrigin] = useState("");
   const [coins, setCoins] = useState<Coin[]>();
   const [offline, setOffline] = useState(false);
   const [coin, setCoin] = useState<Coin>();
@@ -58,6 +85,38 @@ export function Leave() {
     };
     api.coins().then((d: Coins) => open(d.coins), () => { setOffline(true); open([]); }); // picking up a real coin does not need BNBench
   }, []);
+
+  useEffect(() => {
+    if (!sealed) return;
+    const id = location.hash.slice(1);
+    (async () => {
+      const found = await api.address(id);
+      if ((await addressId(found.lock, found.read)) !== id) throw new Error("BAD_ADDRESS");
+      setTo({ id, ...found });
+    })().catch((e) => setNoAddress(explain(id ? e : new Error("BAD_ID"))));
+  }, [sealed]);
+
+  // The front page: an address pasted by the sender, looked up once they stop typing.
+  useEffect(() => {
+    setOrigin(location.origin);
+    if (sealed) return;
+    setTo(undefined);
+    setToError("");
+    if (!toText.trim()) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const id = addressIn(toText);
+        if (!id) throw new Error("BAD_ID");
+        const found = await api.address(id);
+        if ((await addressId(found.lock, found.read)) !== id) throw new Error("BAD_ADDRESS");
+        if (!stale) setTo({ id, ...found });
+      } catch (e) {
+        if (!stale) setToError(explain(e));
+      }
+    }, 400);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [toText, sealed]);
 
   const units = toUnits(asset, amount);
   useCore(); // redraws once the address checks can run
@@ -95,6 +154,12 @@ export function Leave() {
 
   async function make() {
     if (!units || !coin) return;
+    if (sealing && !to) {
+      setAskedTo(true);
+      return toInput.current?.focus();
+    }
+    // An address pasted earlier is not used once the sender has switched to a link.
+    const sealFor = sealing ? to : undefined;
     if (!refundOk) {
       setAsked(true);
       return refundInput.current?.focus();
@@ -105,10 +170,12 @@ export function Leave() {
       const fresh = await newDrop(location.origin, coin.token);
       const quote = await api.leave({ asset, amount: units.toString(), vault: fresh.vault, refundTo: refundTo.trim(), dry: false });
       if (!quote.depositAddress) throw new Error("NO_DEPOSIT_ADDRESS");
+      // Sealed and handed over before anything is paid: if this fails, no money has moved.
+      if (sealFor) await api.sealedLeave({ id: sealFor.id, sealed: await sealDrop(sealFor, fresh.link) });
       const made: Left = {
         link: fresh.link, under: tag(coin), ...(gets ? { gets } : {}), asset, amount: fromUnits(asset, units),
         depositAddress: quote.depositAddress, ...(quote.depositMemo ? { depositMemo: quote.depositMemo } : {}),
-        status: "PENDING_DEPOSIT", at: Date.now(),
+        status: "PENDING_DEPOSIT", at: Date.now(), ...(sealFor ? { to: sealFor.id } : {}),
       };
       saveLeft(made);
       setLeft(leftDrops());
@@ -130,12 +197,29 @@ export function Leave() {
   }), []);
 
   if (drop) return <Made drop={drop} saved={saved} onSaved={() => setSaved(true)} onStatus={onStatus} onNew={() => setDrop(undefined)} />;
+  if (sealed && noAddress) return (
+    <Mirror small title="We can't find this address" sides={["", "Sealed for them"]} under="nobody">
+      <p className="note">{noAddress}</p>
+    </Mirror>
+  );
 
   return (
     <>
       <form onSubmit={(e) => { e.preventDefault(); void make(); }}>
         <Mirror
-          {...WORDS}
+          {...(sealed ? SEALED : sealing ? SEALED_HOME : WORDS)}
+          lead={!sealed && (
+            <div className="mode" role="radiogroup" aria-label="Who can open it">
+              <label>
+                <input type="radio" name="mode" checked={mode === "sealed"} onChange={() => setMode("sealed")} />
+                <span><b>Sealed</b><small>Only the person you choose can open it</small><i>Safer</i></span>
+              </label>
+              <label>
+                <input type="radio" name="mode" checked={mode === "link"} onChange={() => { setMode("link"); setAskedTo(false); }} />
+                <span><b>Link</b><small>Anyone who gets the link can open it</small></span>
+              </label>
+            </div>
+          )}
           sides={SIDES}
           topLength={amount.length + asset.length + 1}
           top={(
@@ -158,6 +242,17 @@ export function Leave() {
             {PRESETS[asset].map((p) => <button type="button" key={p} aria-pressed={p === amount} onClick={() => setAmount(p)}>{p}</button>)}
           </div>
           <div className="bar">
+            {sealing && !sealed && (
+              <div className="bar__cell bar__cell--wide">
+                <label className="bar__label" htmlFor="to">Their Benchdrop address</label>
+                <input id="to" ref={toInput} value={toText} onChange={(e) => { setToText(e.target.value); setAskedTo(false); }} placeholder="Paste their address, or the link they sent you" autoComplete="off" spellCheck={false} aria-invalid={!!toError || (askedTo && !to)} />
+                <p className="bar__ask">
+                  {to ? <span className="good">Found address {short(to.id)}. Only its owner can open this drop.</span>
+                    : toError ? <span className="bad">{toError}</span>
+                    : <>They do not have one yet? It takes ten seconds, with Face ID or a fingerprint. <Copy text={`${origin}/receive`} label="Copy the link to send them" className="btn btn--sm" /></>}
+                </p>
+              </div>
+            )}
             <fieldset className="bar__cell">
               <legend>Pay with</legend>
               <div className="seg">
@@ -174,15 +269,16 @@ export function Leave() {
               <span className="bar__label">If it fails, send it back to</span>
               <input ref={refundInput} value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder={ADDRESS[asset].hint} autoComplete="off" spellCheck={false} aria-invalid={(asked || !!refundTo) && !refundOk} />
             </label>
-            <button className="btn btn--gold" disabled={busy || !price || !!small}>{busy ? "Making the link…" : "Make the link"}</button>
+            <button className="btn btn--gold" disabled={busy || !price || !!small || (sealed && !to)}>{sealing ? (busy ? "Sealing it…" : "Seal the drop") : busy ? "Making the link…" : "Make the link"}</button>
           </div>
-          <p className="bar__note" role={error || ((asked || refundTo) && !refundOk) ? "alert" : undefined}>
+          <p className="bar__note" role={error || (askedTo && !to) || ((asked || refundTo) && !refundOk) ? "alert" : undefined}>
             {error ? <span className="bad">{error}</span>
+              : askedTo && sealing && !to ? <span className="bad">Paste their Benchdrop address or its link first. If they have none, send them the link above, or choose Link.</span>
               : refundTo && !refundOk ? <span className="bad">This is not a {ADDRESS[asset].chain} address we can use.</span>
               : asked && !refundOk ? <span className="bad">Add {ADDRESS[asset].hint.replace("Your", "your")} first. If something fails, the money goes back there.</span>
               : offline ? "BNBench is not answering, so only BNB, BTC, ZEC and SOL can be picked right now."
               : coin?.token === asset ? `${needs(asset)} Same coin in and out is easier to match, so another coin hides more.`
-              : needs(coin?.token ?? "")}
+              : `${sealed ? `Sealed for address ${to ? short(to.id) : "…"}. ` : sealing && to ? `Sealed for address ${short(to.id)}. ` : ""}${needs(coin?.token ?? "")}`}
           </p>
         </Mirror>
       </form>
@@ -193,12 +289,12 @@ export function Leave() {
           <ul>
             {left.map((d) => (
               <li key={d.link}>
-                <span><b>{d.amount} {d.asset}</b> under {d.under}<small>{new Date(d.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</small></span>
+                <span><b>{d.amount} {d.asset}</b> under {d.under}{d.to && `, sealed for ${short(d.to)}`}<small>{new Date(d.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</small></span>
                 <span className="left__do">
-                  <Copy text={d.link} label="Copy link" className="btn btn--sm" />
+                  {!d.to && <Copy text={d.link} label="Copy link" className="btn btn--sm" />}
                   <button type="button" className="btn btn--sm" onClick={() => { setDrop(d); setSaved(true); scrollTo({ top: 0 }); }}>Open</button>
                   <button type="button" className="btn btn--sm" onClick={() => {
-                    if (confirm("Forget this link? If nobody else has it, whatever is in the drop is lost.")) { forgetLeft(d.link); setLeft(leftDrops()); }
+                    if (confirm(d.to ? "Forget this link? It is your only way to take the drop back if they never open it." : "Forget this link? If nobody else has it, whatever is in the drop is lost.")) { forgetLeft(d.link); setLeft(leftDrops()); }
                   }}>Forget</button>
                 </span>
               </li>
@@ -234,6 +330,16 @@ function Made({ drop, saved, onSaved, onStatus, onNew }: {
   const gets = drop.gets ?? drop.under.replace("$", "");
   const above = { small: true, sides: SIDES, top: sum, topLength: sum.length, gets, under: gets };
 
+  if (!saved && drop.to) return (
+    <Mirror {...above} title="Keep this link for yourself" text="The drop is sealed for their address, so you send them nothing. This link is your own way to take it back if they never open it.">
+      <div className="card">
+        <code className="secret">{drop.link}</code>
+        <Copy text={drop.link} label="Copy my take-back link" className="btn btn--gold btn--wide" />
+        <button type="button" className="btn btn--wide" onClick={onSaved}>I kept it, show where to pay</button>
+        <p className="hint">Do not send it to anyone: whoever has it can take the drop. A copy also stays in this browser, under Your drops.</p>
+      </div>
+    </Mirror>
+  );
   if (!saved) return (
     <Mirror {...above} title="Save the link first" text="It is the only key to the drop. If you lose it after paying, nobody can open it, including us.">
       <div className="card">
@@ -244,6 +350,15 @@ function Made({ drop, saved, onSaved, onStatus, onNew }: {
       </div>
     </Mirror>
   );
+  if (status === "SUCCESS" && drop.to) return (
+    <Mirror title="It's under the bench, sealed" sides={["", "Sealed for them"]} under={sum} caption={<>{sum} is waiting under <b>{drop.under}</b></>}>
+      <div className="card">
+        <p>Only address <b>{short(drop.to)}</b> can open it. There is nothing to send: tell them it is there, and they will find it at their Benchdrop address. {needs(drop.under)}</p>
+        <button type="button" className="btn btn--gold btn--wide" onClick={onNew}>Leave another</button>
+        <p className="hint">Changed your mind? Your take-back link is under Your drops: open it yourself before they do.</p>
+      </div>
+    </Mirror>
+  );
   if (status === "SUCCESS") return (
     <Mirror title="It's under the bench" sides={["", "Under the bench"]} under={sum} caption={<>{sum} is waiting under <b>{drop.under}</b></>}>
       <div className="card">
@@ -251,7 +366,7 @@ function Made({ drop, saved, onSaved, onStatus, onNew }: {
         <code className="secret">{drop.link}</code>
         <Copy text={drop.link} label="Copy the link" className="btn btn--gold btn--wide" />
         <button type="button" className="btn btn--wide" onClick={onNew}>Leave another</button>
-        <p className="hint">Changed your mind? Open the link yourself before they do.</p>
+        <p className="hint">Changed your mind? Open the link yourself before they do. Next time, ask for their Benchdrop address and seal it: then there is no link that can leak.</p>
       </div>
     </Mirror>
   );

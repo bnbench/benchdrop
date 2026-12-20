@@ -1,6 +1,9 @@
 //! Benchdrop's server: the page (Next.js's static export in `out/`) and a small API in front of NEAR Intents. It
 //! is the only code that holds the partner key. Nothing here logs a request: a log line could tie the two sides of
-//! a drop together.
+//! a drop together. The one thing it keeps is in [`store`]: the public locks of Benchdrop addresses and the sealed
+//! drops waiting for them, none of which it can open.
+
+mod store;
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
@@ -43,6 +46,7 @@ struct App {
     site: PathBuf,
     hits: Mutex<HashMap<String, (u32, Instant)>>,
     coins: Mutex<Option<(Instant, Value)>>,
+    store: store::Store,
 }
 
 type Shared = Arc<App>;
@@ -237,6 +241,62 @@ async fn status(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: S
     .await
 }
 
+/// A new Benchdrop address: its public lock, and the hash of the token that reads its inbox. Answers with the
+/// address, which is a hash of both, so nobody can put a different lock under somebody's address.
+async fn address_new(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
+    let app = &*app;
+    guarded(app, &uri, &headers, text, 6, |b| async move {
+        let id = app.store.add(read::text(&b, "lock")?, read::text(&b, "read")?).await.map_err(kept)?;
+        Ok(json!({ "id": id }))
+    })
+    .await
+}
+
+/// An address's lock, for a sender's browser to check against the address and seal a drop under.
+async fn address(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
+    let app = &*app;
+    guarded(app, &uri, &headers, text, 60, |b| async move { app.store.find(read::text(&b, "id")?).await.map_err(kept) })
+        .await
+}
+
+/// A drop sealed for an address, left in its inbox.
+async fn sealed_leave(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
+    let app = &*app;
+    guarded(app, &uri, &headers, text, 12, |b| async move {
+        app.store.leave(read::text(&b, "id")?, read::text(&b, "sealed")?).await.map_err(kept)?;
+        Ok(json!({}))
+    })
+    .await
+}
+
+/// The sealed drops waiting for an address, for the holder of its token.
+async fn sealed_list(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
+    let app = &*app;
+    guarded(app, &uri, &headers, text, 30, |b| async move {
+        app.store.list(read::text(&b, "id")?, read::text(&b, "token")?).await.map_err(kept)
+    })
+    .await
+}
+
+/// Takes sealed drops out of an inbox, for the holder of its token: picked up, or junk.
+async fn sealed_forget(State(app): State<Shared>, uri: Uri, headers: HeaderMap, text: String) -> Response {
+    let app = &*app;
+    guarded(app, &uri, &headers, text, 30, |b| async move {
+        let names: Vec<&str> = match b.get("names") {
+            Some(Value::Array(list)) if list.len() <= 50 => list.iter().filter_map(Value::as_str).collect(),
+            _ => return Err(Fail::Bad("BAD_NAMES".into())),
+        };
+        app.store.forget(read::text(&b, "id")?, read::text(&b, "token")?, &names).await.map_err(kept)?;
+        Ok(json!({}))
+    })
+    .await
+}
+
+/// A refusal from the store, as the code the page explains.
+fn kept(code: &'static str) -> Fail {
+    if code == "UNAVAILABLE" { Fail::Down } else { Fail::Bad(code.into()) }
+}
+
 /// Only these fields of a BNBench API object, and only those it has.
 fn pick(v: &Value, keys: &[&str]) -> Value {
     Value::Object(keys.iter().filter_map(|k| v.get(*k).map(|x| (k.to_string(), x.clone()))).collect())
@@ -353,6 +413,11 @@ fn router(app: Shared) -> Router {
     Router::new()
         .merge(near)
         .route("/api/crossings", post(crossings))
+        .route("/api/address/new", post(address_new))
+        .route("/api/address", post(address))
+        .route("/api/sealed/leave", post(sealed_leave))
+        .route("/api/sealed/list", post(sealed_list))
+        .route("/api/sealed/forget", post(sealed_forget))
         .route("/api/coins", get(coins))
         .fallback(site)
         .with_state(app)
@@ -368,6 +433,8 @@ async fn main() {
     let env =
         |k: &str, default: &str| std::env::var(k).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| default.to_owned());
     let partner_key = std::env::var("NEAR_PARTNER_KEY").ok().filter(|k| !k.is_empty());
+    let data = PathBuf::from(env("DATA_DIR", "data"));
+    let store = store::Store::open(data.clone()).await.unwrap_or_else(|e| panic!("cannot use {}: {e}", data.display()));
     let app = Arc::new(App {
         near: partner_key.clone().map(|k| NearIntents::new(Some(k))),
         http: http::client(),
@@ -375,12 +442,14 @@ async fn main() {
         site: PathBuf::from(env("SITE_DIR", "out")),
         hits: Mutex::default(),
         coins: Mutex::default(),
+        store,
     });
     let at = format!("{}:{}", env("HOST", "127.0.0.1"), env("PORT", "3070"));
     let listener = tokio::net::TcpListener::bind(&at).await.unwrap_or_else(|e| panic!("cannot listen on {at}: {e}"));
     println!(
-        "Benchdrop on http://{at}, page from {}, NEAR partner key {}",
+        "Benchdrop on http://{at}, page from {}, addresses in {}, NEAR partner key {}",
         app.site.display(),
+        data.display(),
         if partner_key.is_some() { "set" } else { "MISSING" }
     );
     let stop = async {

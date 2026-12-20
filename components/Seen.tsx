@@ -17,8 +17,12 @@ export function Seen() {
           <dd>Both sides. NEAR Intents runs the private balance, and this server passes requests to it. It does not save them, and it never receives the secret part of the link.</dd>
         </div>
         <div>
+          <dt>This site&apos;s server, for sealed drops</dt>
+          <dd>It keeps each Benchdrop address&apos;s public lock and the sealed drops waiting for it, and can count them. It cannot open them, and it writes no sender and no IP address with them. Because it sits between both sides, it could tell which payment was sealed for which address. The seal is ML-KEM-768 with X25519: it protects who can open a drop. The payout itself still moves on ordinary chain signatures.</dd>
+        </div>
+        <div>
           <dt>Whoever has the link</dt>
-          <dd>Everything in the drop, and they can take it. That includes the sender, until it is picked up.</dd>
+          <dd>Everything in the drop, and they can take it. That includes the sender, until it is picked up. A sealed drop has no link to pass on: only its address&apos;s owner and the sender can open it.</dd>
         </div>
       </dl>
     </section>

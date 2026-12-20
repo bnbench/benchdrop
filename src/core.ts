@@ -75,6 +75,28 @@ export const estimatePickup = later(async (token: string, bnb: bigint | string, 
 export const bnbBalance = later(async (who: string) => BigInt(await wasm.bnbBalance(who)));
 export const coinBalance = later(async (token: string, who: string) => BigInt(await wasm.coinBalance(token, who)));
 
+/** A Benchdrop address as its owner's browser holds it. `token` reads its sealed drops from the server. */
+export interface Address { id: string; lock: string; read: string; token: string }
+/** What anyone may know of an address: enough to seal a drop for it. */
+export type Lock = Pick<Address, "id" | "lock" | "read">;
+/** A sealed drop, opened: its link on this site, and when the sender says it was left. */
+export interface Unsealed { link: string; bench: Bench; at: number }
+
+/** The address a passkey's 32 bytes open. */
+export const addressFromSeed = later(async (seed: Uint8Array): Promise<Address> => wasm.addressFromSeed(seed));
+/** The address a lock belongs to, worked out here, so a server cannot hand out a lock of its own. */
+export const addressId = later(async (lock: string, read: string): Promise<string> => wasm.addressId(lock, read));
+/** Seals a drop's link so that only the owner of `to` can open it. */
+export const sealDrop = later(async (to: Lock, link: string): Promise<string> => wasm.sealDrop(to.id, to.lock, to.read, link, Date.now()));
+/** A sealed drop's link, or nothing when it is not a drop sealed for this address. */
+export const openSealed = later(async (seed: Uint8Array, sealed: string): Promise<Unsealed | undefined> => {
+  try {
+    return wasm.openSealed(seed, location.origin, sealed) as Unsealed;
+  } catch {
+    return undefined;
+  }
+});
+
 /** Before the core has started every address is refused; `useCore` redraws once it has. */
 export const addressOk = (asset: Asset, s: string): boolean => loaded && wasm.addressOk(asset, s);
 /** Throws NOT_TAPROOT or UNSPENDABLE_ADDRESS. */

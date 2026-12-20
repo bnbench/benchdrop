@@ -9,6 +9,7 @@ description = "Benchdrop's core for the browser. Keys stay in here: the page get
 crate-type = ["cdylib"]
 
 [dependencies]
+base64 = "0.22"
 benchdrop-core.workspace = true
 js-sys = "0.3"
 serde.workspace = true

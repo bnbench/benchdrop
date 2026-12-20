@@ -12,9 +12,11 @@ function Figure({ text }: { text: string }) {
  * A sealed drop is only under the line. `children` is the thing to do next.
  * All of it sits in one card, so it stands apart from the explanations further down the page.
  */
-export function Mirror({ title, text, top, topLength, gets, under, sides, caption, small = false, children }: {
+export function Mirror({ title, text, lead, top, topLength, gets, under, sides, caption, small = false, children }: {
   title: string;
   text?: string | undefined;
+  /** A choice that changes the whole card, shown between the words and the card. */
+  lead?: ReactNode;
   /** Nothing here means the drop is still under the bench. */
   top?: ReactNode;
   topLength?: number;
@@ -30,6 +32,7 @@ export function Mirror({ title, text, top, topLength, gets, under, sides, captio
     <div className={`mirror${small ? " mirror--small" : ""}${top ? "" : " mirror--sealed"}${gets ? " mirror--told" : ""}`}>
       <h1>{title}</h1>
       {text && <p className="mirror__text">{text}</p>}
+      {lead}
       <div className="mirror__card">
         {top && <div className="mirror__top" style={{ "--len": Math.max(topLength ?? 8, 6) } as CSSProperties}>{top}</div>}
         <div className="mirror__line" aria-hidden="true">{top && <span>{sides[0]}</span>}<span>{sides[1]}</span></div>
