@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { AddressLink } from "@/components/Invite";
-import { Water } from "@/components/Water";
+import { Nav } from "@/components/Nav";
 
 const sans = Space_Grotesk({ subsets: ["latin"], variable: "--nf-sans", display: "swap" });
 const display = Caesar_Dressing({ subsets: ["latin"], weight: "400", variable: "--nf-display", display: "swap" });
@@ -25,22 +25,37 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable} ${runic.variable}`}>
       <body>
-        <Water />
         <header className="top">
-          <Link href="/" className="brand" aria-label="Benchdrop home">
-            <img src="/mark.svg" width={28} height={28} alt="" />
-            <span className="brand__word">Benchdrop</span>
-            <span className="brand__beta">Beta</span>
-          </Link>
-          <nav>
-            <AddressLink />
-            <a href="https://bnbench.fun/coins">Coins on BNBench</a>
-          </nav>
+          <div className="top__inner">
+            <Link href="/" className="brand" aria-label="Benchdrop home">
+              <img src="/mark.svg" width={28} height={28} alt="" />
+              <span className="brand__word">Benchdrop</span>
+              <span className="brand__beta">Beta</span>
+            </Link>
+            <Nav />
+            <div className="top__end">
+              <AddressLink />
+            </div>
+          </div>
         </header>
         <main>{children}</main>
         <footer className="foot">
-          <p>Benchdrop is new and still being tested: start with small amounts.</p>
-          <p>Made by <a href="https://bnbench.fun">BNBench</a>. Private balances are held on NEAR Intents.</p>
+          <div className="foot__inner">
+            <Link href="/" className="brand" aria-label="Benchdrop home">
+              <img src="/mark.svg" width={24} height={24} alt="" />
+              <span className="brand__word">Benchdrop</span>
+            </Link>
+            <div className="foot__text">
+              <p>Benchdrop is new and still being tested: start with small amounts.</p>
+              <p>Made by BNBench. Private balances are held on NEAR Intents.</p>
+            </div>
+            <nav className="foot__links" aria-label="More">
+              <a href="https://bnbench.fun">BNBench</a>
+              <a href="https://bnbench.fun/coins">Coins</a>
+              <a href="https://bnbench.fun/bridge">Bridge</a>
+              <a href="https://github.com/bnbench/benchdrop">Source code</a>
+            </nav>
+          </div>
         </footer>
       </body>
     </html>

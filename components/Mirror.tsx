@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { toRunes } from "./bits";
+import { Lines } from "./Lines";
 
 /** "678,978 BNBENCH": the figure in the plain face, because the display face draws an 8 like an hourglass. */
 function Figure({ text }: { text: string }) {
@@ -10,7 +11,8 @@ function Figure({ text }: { text: string }) {
 /**
  * Every screen of Benchdrop: what is above the line in letters, what is under the bench in runes, upside down.
  * A sealed drop is only under the line. `children` is the thing to do next.
- * All of it sits in one card, so it stands apart from the explanations further down the page.
+ * All of it sits in one card, so it stands apart from the explanations further down the page. The line between
+ * the two halves is BNBench's crossing: gold into the bench, blue out of it.
  */
 export function Mirror({ title, text, lead, top, topLength, gets, under, sides, caption, small = false, children }: {
   title: string;
@@ -30,12 +32,20 @@ export function Mirror({ title, text, lead, top, topLength, gets, under, sides, 
 }) {
   return (
     <div className={`mirror${small ? " mirror--small" : ""}${top ? "" : " mirror--sealed"}${gets ? " mirror--told" : ""}`}>
-      <h1>{title}</h1>
-      {text && <p className="mirror__text">{text}</p>}
+      <header className="phead">
+        <h1>{title}</h1>
+        {text && <p className="mirror__text">{text}</p>}
+      </header>
       {lead}
       <div className="mirror__card">
         {top && <div className="mirror__top" style={{ "--len": Math.max(topLength ?? 8, 6) } as CSSProperties}>{top}</div>}
-        <div className="mirror__line" aria-hidden="true">{top && <span>{sides[0]}</span>}<span>{sides[1]}</span></div>
+        <div className="mirror__line" aria-hidden="true">
+          <div className="mirror__art">
+            <Lines moving />
+            <span className="mirror__knot"><img src="/mark.svg" width={26} height={26} alt="" /></span>
+          </div>
+          <div className="mirror__sides">{top ? <span>{sides[0]}</span> : <span />}<span>{sides[1]}</span></div>
+        </div>
         {gets && <p className="mirror__gets" style={{ "--len": Math.max(gets.length, 6) } as CSSProperties}><Figure text={gets} /></p>}
         <div className="mirror__under" style={{ "--len": Math.max(under.length, 6) } as CSSProperties} aria-hidden="true">{toRunes(under)}</div>
         {caption && <div className="mirror__caption">{caption}</div>}

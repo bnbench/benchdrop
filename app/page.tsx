@@ -1,4 +1,4 @@
-import { How } from "@/components/How";
+import { How, HowMore } from "@/components/How";
 import { Invite } from "@/components/Invite";
 import { Leave } from "@/components/Leave";
 import { Seen } from "@/components/Seen";
@@ -6,9 +6,14 @@ import { Seen } from "@/components/Seen";
 export default function Page() {
   return (
     <>
-      <Leave />
-      <Invite />
-      <How />
+      <div className="duo">
+        <Leave />
+        <aside className="duo__side">
+          <How />
+          <Invite />
+        </aside>
+      </div>
+      <HowMore />
       <Seen />
     </>
   );

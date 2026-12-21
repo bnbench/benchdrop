@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { How } from "@/components/How";
+import { How, HowMore } from "@/components/How";
 import { Leave } from "@/components/Leave";
 import { Seen } from "@/components/Seen";
 
@@ -9,8 +9,13 @@ export const metadata: Metadata = { title: "Leave a sealed drop", robots: { inde
 export default function Page() {
   return (
     <>
-      <Leave sealed />
-      <How sealed />
+      <div className="duo">
+        <Leave sealed />
+        <aside className="duo__side">
+          <How sealed />
+        </aside>
+      </div>
+      <HowMore sealed />
       <Seen />
     </>
   );

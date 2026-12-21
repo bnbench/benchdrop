@@ -1,85 +1,112 @@
-/* BNBench's palette and faces (ord greys, gold for BNB and the main action, cornflower for Bitcoin and Runes). */
+/* BNBench's look ("Crossing"): ord greys, gold for BNB and the one main action, blue for Bitcoin and Runes,
+   gold strands gathering at the bench and leaving it blue. Flat panels, hairlines, 4 px corners. */
 :root {
-  --night: #131516; --deep: #0f1112; --panel: #1b1e20; --raised: #292c2f; --line: #33383c;
-  --vellum: #f1f3f5; --mist: #a3adb6; --gold: #f2a900; --gold-hi: #ffbb2e; --frost: #6495ed; --green: #3cb371; --red: #ff7285;
+  --night: #131516; --deep: #0f1112; --panel: #171a1c; --raised: #24282b; --line: #33383c; --edge-hi: #42494e;
+  --vellum: #f1f3f5; --soft: #bdc5ce; --mist: #a3adb6; --gold: #f2a900; --gold-hi: #ffbb2e;
+  --frost: #6495ed; --ice: #8eb5ff; --green: #3cb371; --red: #ff7285;
+  --edge: clamp(16px, 3.35vw, 48px); --shell: 1600px;
   --sans: var(--nf-sans), system-ui, sans-serif;
   --display: var(--nf-display), var(--nf-sans), sans-serif;
   --mono: var(--nf-mono), ui-monospace, monospace;
   --runic: var(--nf-runic), "Noto Sans Runic", "Segoe UI Historic", sans-serif;
-   color-scheme: dark;
+  color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; overflow-x: clip; display: flex; flex-direction: column; background: var(--night); color: var(--vellum); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-main { flex: 1; width: 100%; max-width: 1128px; margin: 0 auto; padding: 0 24px 72px; }
+main { flex: 1; width: 100%; max-width: var(--shell); margin: 0 auto; padding: 0 var(--edge) 80px; }
 h1, h2, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-h2 { font-size: 20px; line-height: 1.25; font-weight: 600; }
+/* section headings: the display face, as on BNBench's pages */
+h2 { font: 400 23px/1.15 var(--display); text-transform: uppercase; }
 a { color: inherit; text-decoration-color: var(--gold); text-underline-offset: 3px; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hint, small { font-size: 14px; color: var(--mist); }
 .bad { color: var(--red); }
+.good { color: var(--green); }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 1128px; margin: 0 auto; padding: 14px 24px; }
-.top nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 20px; }
-.top nav a.top__cta { white-space: nowrap; padding: 6px 16px; border: 1px solid var(--gold); border-radius: 99px; font-weight: 600; color: var(--gold); }
-.top nav a.top__cta:hover { background: var(--gold); color: #1a1200; }
-.top nav a { font-size: 15px; color: var(--mist); text-decoration: none; }
-.top nav a:hover { color: var(--vellum); }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand__word { font: 400 24px/1 var(--display); text-transform: uppercase; padding-top: 3px; }
-.foot { padding: 24px; text-align: center; font-size: 14px; color: var(--mist); }
-.foot p + p { margin-top: 6px; }
-.brand__beta { padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; color: var(--mist); letter-spacing: 0; text-transform: none; }
+/* ---- top bar: BNBench's own, 72 px, brand, sections after a hairline, one gold action ---- */
+.top { position: sticky; top: 0; z-index: 30; background: var(--night); border-bottom: 1px solid var(--line); }
+.top__inner { display: flex; align-items: center; gap: 24px; max-width: var(--shell); height: 72px; margin: 0 auto; padding: 0 var(--edge); }
+.brand { display: inline-flex; align-items: center; gap: 9px; flex: none; color: var(--vellum); text-decoration: none; }
+.brand__word { font: 400 26px/1 var(--display); text-transform: uppercase; letter-spacing: 0.01em; }
+.brand__beta { margin-left: 2px; padding: 2px 6px; border: 1px solid var(--edge-hi); border-radius: 4px; font: 500 10px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); }
+.nav { display: flex; align-items: center; gap: 2px; padding-left: 18px; border-left: 1px solid var(--line); }
+.nav__link { position: relative; padding: 7px 12px; font-size: 14px; font-weight: 550; color: var(--soft); text-decoration: none; white-space: nowrap; transition: color 160ms; }
+.nav__link:hover { color: var(--vellum); }
+.nav__link[aria-current="page"] { color: var(--gold); }
+.nav__link[aria-current="page"]::after { content: ""; position: absolute; inset: auto 12px -5px; height: 2px; background: currentColor; }
+.nav__out { margin-left: 3px; font-size: 0.8em; opacity: 0.6; }
+.top__end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.top__end .btn { white-space: nowrap; }
 
-/* Dark water whose horizon is the line of the card (Water.tsx). Behind everything. */
-.water { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; pointer-events: none; }
-/* The card as glass. Water.tsx draws the pane itself; here are its outline and the parts set into it. */
-.has-glass .mirror__card { --line: rgba(214, 228, 240, 0.1); background: none; border-color: rgba(214, 228, 240, 0.07); }
-.has-glass .mirror__card :is(.secret, .field input) { background: rgba(6, 8, 9, 0.42); }
-.has-glass .mirror__card .seg input:checked + span { background: rgba(214, 228, 240, 0.13); }
-.has-glass .mirror__card .steps__item:not(.steps__item--done)::before { background-color: transparent; }
-.has-glass .mirror__card .btn:disabled { background: rgba(214, 228, 240, 0.09); border-color: transparent; }
-.has-glass .picker__list { --line: #33383c; background: rgba(23, 26, 28, 0.94); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+/* ---- footer: the gold-to-blue hairline, the brand, a few links ---- */
+.foot { background: #101213; font-size: 14px; color: #c6cdd1; }
+.foot::before { content: ""; display: block; height: 1px; background: linear-gradient(90deg, #8f6a21, #393d40 42% 58%, #486794); }
+.foot__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; max-width: var(--shell); margin: 0 auto; padding: 32px var(--edge); }
+.foot .brand__word { font-size: 22px; }
+.foot__text { flex: 1 1 340px; color: var(--mist); }
+.foot__links { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.foot__links a { text-decoration: none; }
+.foot__links a:hover { color: var(--gold); }
 
+/* ---- page head: the title on the left, what it is beside it, a hairline under both ---- */
+.phead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px clamp(24px, 4vw, 64px); padding: 36px 0 28px; border-bottom: 1px solid var(--line); text-align: left; }
+.phead h1 { font: 400 clamp(36px, 3.5vw, 55px)/1.1 var(--display); text-transform: uppercase; text-wrap: balance; }
+.mirror__text { flex: 1 1 360px; max-width: 64ch; color: var(--soft); text-wrap: pretty; }
 
-/* The mirror: above the line in letters, under the bench in runes. */
-.mirror { padding-top: 40px; text-align: center; }
-.mirror h1 { font: 400 clamp(28px, 4vw, 38px)/1.05 var(--display); text-transform: uppercase; text-wrap: balance; }
-.mirror__text { margin: 12px auto 0; max-width: 64ch; color: var(--mist); text-wrap: balance; }
-/* One card holds the amount, the line, what comes out and the next step. A card inside it is only its lower part. */
-.mirror__card { container-type: inline-size; position: relative; z-index: 1; margin: 28px auto 0; padding: 32px 0 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 24px; }
-:is(.mirror--small, .mirror--sealed) .mirror__card { max-width: 720px; }
+/* ---- the page body: the card on the left, the three steps and the invitation beside it ---- */
+.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); column-gap: clamp(32px, 4vw, 72px); }
+.duo > form, .duo .mirror { display: contents; }
+.duo > *, .duo .mirror > *, .duo > form > * { grid-column: 1; }
+.duo .phead { grid-column: 1 / -1; }
+.duo > .duo__side { grid-column: 2; grid-row: 2 / span 6; align-self: start; display: grid; gap: 36px; padding-top: 32px; }
+
+/* ---- the mirror: above the line in letters, under the bench in runes ---- */
+.mirror__card { container-type: inline-size; position: relative; z-index: 1; margin-top: 32px; padding: 32px 0 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; text-align: center; }
 .mirror__card > .card { margin-top: 24px; padding: 24px 32px 4px; border-top: 1px solid var(--line); }
 .mirror__top, .mirror__under { --cap: 150px; white-space: nowrap; text-transform: uppercase; }
 .mirror--small :is(.mirror__top, .mirror__under) { --cap: 96px; }
 .mirror__top { font: 400 min(var(--cap), calc(146cqi / var(--len)))/0.9 var(--display); clip-path: inset(-20% -50% -1% -50%); }
-.mirror__line { display: flex; align-items: center; gap: 14px; margin: 8px 0 12px; font-size: 14px; font-weight: 600; color: var(--frost); }
-.mirror__line span:first-child:not(:last-child) { color: var(--gold); }
-.mirror__line::before, .mirror__line::after { content: ""; flex: 1; height: 2px; }
-.mirror__line::before { background: linear-gradient(to left, var(--gold) 40%, transparent); }
-.mirror__line::after { background: linear-gradient(to right, var(--frost) 40%, transparent); }
-.mirror__under { font: 400 min(calc(var(--cap) * 0.66), calc(112cqi / var(--len)))/1.05 var(--runic); color: var(--frost); transform: scaleY(-1); -webkit-mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.4) 40%, #000); mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.4) 40%, #000); }
+/* the line is the crossing: gold strands into the bench, blue ones out, and what each side is called */
+.mirror__line { margin: 6px 0 10px; }
+.mirror__art { position: relative; display: grid; place-items: center; height: clamp(84px, 13cqi, 128px); }
+.mirror__art > * { grid-area: 1 / 1; }
+.mirror__art .lines { position: absolute; inset: 0; }
+.mirror__knot { position: relative; display: grid; place-items: center; width: 54px; aspect-ratio: 1; background: var(--panel); border: 1px solid #56595b; border-radius: 50%; }
+.mirror__sides { display: flex; justify-content: space-between; gap: 16px; margin-top: -6px; padding: 0 clamp(16px, 6cqi, 48px); font: 500 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.mirror__sides span:first-child { color: var(--gold); }
+.mirror__sides span:last-child { color: var(--ice); }
+.mirror__under { font: 400 min(calc(var(--cap) * 0.66), calc(112cqi / var(--len)))/1.05 var(--runic); color: var(--ice); transform: scaleY(-1); -webkit-mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.4) 40%, #000); mask-image: linear-gradient(transparent, rgba(0, 0, 0, 0.4) 40%, #000); }
 /* The amount received reads as plainly as the amount left. */
-.mirror__gets { margin-top: 16px; font: 400 min(calc(var(--cap) * 0.6), calc(146cqi / var(--len)))/1 var(--display); --cap: 150px; color: var(--frost); text-transform: uppercase; white-space: nowrap; }
+.mirror__gets { margin-top: 14px; font: 400 min(calc(var(--cap) * 0.6), calc(146cqi / var(--len)))/1 var(--display); --cap: 150px; color: var(--ice); text-transform: uppercase; white-space: nowrap; }
 .mirror__figure { font-family: var(--sans); font-weight: 700; font-size: 0.94em; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .mirror--small .mirror__gets { --cap: 104px; }
 .mirror--told .mirror__under { --cap: 60px; margin-top: 8px; opacity: 0.7; }
 .mirror--told.mirror--small .mirror__under { --cap: 44px; }
 /* Sealed: there is nothing above the line, so the runes are the whole picture. */
-.mirror--sealed .mirror__line { margin-top: 0; margin-bottom: 24px; }
+.mirror--sealed .mirror__line { margin: -12px 0 20px; }
 .mirror--sealed .mirror__under { --cap: 190px; -webkit-mask-image: none; mask-image: none; }
 .mirror--sealed.mirror--small .mirror__under { --cap: 110px; opacity: 0.55; }
 .mirror__caption { margin-top: 12px; padding: 0 20px; color: var(--mist); }
-.mirror__caption b { color: var(--frost); font-weight: 600; overflow-wrap: anywhere; }
+.mirror__caption b { color: var(--ice); font-weight: 600; overflow-wrap: anywhere; }
 .mirror__caption img { display: inline-block; margin: 0 6px 0 4px; border-radius: 50%; vertical-align: -6px; }
 .mirror__rune { display: block; overflow-wrap: anywhere; }
-.mirror__go { min-width: 260px; margin-top: 28px; padding: 14px 24px; }
+.mirror__go { min-width: 260px; margin-top: 28px; }
 .rise { display: inline-block; animation: rise 800ms cubic-bezier(0.2, 0.8, 0.3, 1); }
 @keyframes rise { from { transform: translateY(105%); } }
 .note { max-width: 46ch; margin: 24px auto 0; padding: 0 20px; color: var(--mist); text-wrap: pretty; }
 .card { display: grid; gap: 16px; text-align: left; }
+
+/* the strands: drawn once, only the short white pulses move, gold to blue */
+.lines { display: block; width: 100%; height: 100%; pointer-events: none; stroke: var(--gold); -webkit-mask-image: linear-gradient(to right, transparent, #000 17% 83%, transparent); mask-image: linear-gradient(to right, transparent, #000 17% 83%, transparent); }
+.lines__blue { stroke: var(--frost); }
+.lines__pulse { stroke: #fff3d6; stroke-linecap: round; stroke-width: 2.2; opacity: 0; }
+@keyframes cross { 0% { stroke-dashoffset: 0; opacity: 0; } 12%, 86% { opacity: 1; } 100% { stroke-dashoffset: -100; opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lines[data-moving="true"] .lines__pulse { animation: cross 3.8s linear infinite; }
+}
 
 /* The amount is the header, typed in place. The letters shown are the ::before; the input lies over them, see-through,
    because a browser gives an input its own line height and the number would sit lower than the coin beside it. */
@@ -93,77 +120,95 @@ button, input { font: inherit; color: inherit; }
 .amount:focus-within .amount__grow::after { display: none; }
 @keyframes blink { 50% { opacity: 0; } }
 
+/* the form under the mirror: cells between hairlines, the main action at the end */
 .bar { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: center; margin-top: 24px; border: solid var(--line); border-width: 1px 0; text-align: left; }
 .bar__cell { display: block; align-self: stretch; padding: 16px 24px; border-right: 1px solid var(--line); }
-.bar__label, .bar legend { display: block; float: left; width: 100%; margin: 0 0 6px; font-size: 14px; font-weight: 400; color: var(--mist); }
+.bar__label, .bar legend { display: block; float: left; width: 100%; margin: 0 0 6px; font: 500 11px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); }
 .bar__cell > :not(.bar__label, legend) { clear: both; }
 .bar input:not([type="radio"]) { height: 34px; padding: 0; border: 0; border-radius: 4px; background: none; font: 14px/1 var(--mono); }
 .bar > .btn { margin: 0 24px; }
 /* A cell that takes the whole first row: the address a drop is sealed for. */
 .bar__cell--wide { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); }
 .bar__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; font-size: 14px; color: var(--mist); }
-.good { color: var(--green); }
-/* Sealed or a link: the one choice that changes what the card below makes. */
-.mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 560px; margin: 24px auto 0; text-align: left; }
+/* in a card narrower than the four cells need: pay and coin side by side, the refund address under them,
+   then the main action across the card, as on BNBench's bridge */
+@container (max-width: 1060px) {
+  .bar { grid-template-columns: auto minmax(0, 1fr); }
+  .bar > .bar__cell:nth-last-child(3) { border-right: 0; }
+  .bar > label.bar__cell { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--line); }
+  .bar > .btn { grid-column: 1 / -1; margin: 16px 24px; }
+}
+.bar__note { margin: 16px 0 -6px; padding: 0 20px; text-wrap: balance; font-size: 14px; color: var(--mist); }
+
+/* Sealed or a link: two tabs over the card, as BNBench's bridge picks a direction. */
+.mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin-top: 32px; text-align: left; }
+.mode + .mirror__card { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .mode label { cursor: pointer; }
 .mode input { position: absolute; opacity: 0; }
-.mode span { position: relative; display: block; height: 100%; padding: 12px 16px; background: rgba(27, 30, 32, 0.6); border: 1px solid var(--line); border-radius: 14px; color: var(--mist); }
+.mode span { position: relative; display: block; height: 100%; padding: 12px 18px 11px; background: #1c2022; border-bottom: 2px solid transparent; color: var(--soft); transition: color 160ms, background 160ms; }
 .mode b { display: block; font-weight: 600; color: var(--vellum); }
 .mode small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; }
-.mode i { position: absolute; top: 12px; right: 12px; padding: 1px 8px; border-radius: 99px; background: var(--raised); font-size: 11px; font-style: normal; font-weight: 600; color: var(--mist); }
-.mode label:hover span { border-color: #4a5157; }
-.mode input:checked + span { background: var(--raised); border-color: var(--mist); }
-.mode label:first-child input:checked + span { background: rgba(242, 169, 0, 0.1); border-color: var(--gold); }
-.mode label:first-child input:checked + span i { background: var(--gold); color: #1a1200; }
-.mode input:focus-visible + span { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
-.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 40px; padding: 22px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
-.invite div { flex: 1 1 320px; }
-.invite p { margin-top: 4px; max-width: 64ch; color: var(--mist); text-wrap: pretty; }
-.bar__note { margin: 16px 0 -6px; padding: 0 20px; text-wrap: balance; font-size: 14px; color: var(--mist); }
+.mode i { position: absolute; top: 12px; right: 14px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 4px; font: 500 10px/1.3 var(--mono); font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); }
+.mode label:hover span { background: #202528; }
+.mode input:checked + span { background: #1e2632; border-color: var(--ice); }
+.mode input:checked + span b { color: var(--ice); }
+.mode label:first-child input:checked + span { background: #24221c; border-color: var(--gold); }
+.mode label:first-child input:checked + span :is(b, i) { color: var(--gold); }
+.mode input:focus-visible + span { outline: 2px solid var(--gold-hi); outline-offset: -2px; }
+
+/* the side column's panel */
+.invite { padding: 22px 24px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.invite p { margin: 8px 0 18px; color: var(--mist); text-wrap: pretty; }
+
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
 legend, .field > span { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 8px; display: block; }
-input:not([type="radio"]) { width: 100%; padding: 12px 14px; background: var(--night); border: 1px solid var(--line); border-radius: 8px; }
+input:not([type="radio"]) { width: 100%; padding: 12px 14px; background: var(--night); border: 1px solid var(--edge-hi); border-radius: 4px; }
+input:not([type="radio"]):focus { border-color: var(--gold); outline: none; }
+.bar input:not([type="radio"]):focus { border: 0; }
 input::placeholder { color: #87919a; }
 input[aria-invalid="true"] { border-color: var(--red); }
 .field input { font-family: var(--mono); font-size: 14px; }
 .field small { display: block; margin-top: 6px; }
-.seg { display: flex; gap: 2px; height: 34px; align-items: center; }
+/* a small set of choices: hairline box, the chosen one lifted */
+.seg { display: inline-flex; gap: 2px; align-items: center; padding: 2px; border: 1px solid var(--line); border-radius: 4px; }
 .seg label { cursor: pointer; }
 .seg input { position: absolute; opacity: 0; }
-.seg span { display: block; padding: 4px 12px; border-radius: 99px; font-weight: 600; color: var(--mist); }
+.seg span { display: block; padding: 4px 11px; border-radius: 3px; font-size: 14px; font-weight: 600; color: var(--mist); }
 .seg label:hover span { color: var(--vellum); }
-.seg input:checked + span { background: var(--raised); color: var(--vellum); }
+.seg input:checked + span { background: rgba(255, 255, 255, 0.09); color: var(--vellum); }
 .seg input:focus-visible + span { outline: 2px solid var(--gold-hi); }
 .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0 16px; }
-.chips button { padding: 6px 14px; background: none; border: 1px solid var(--line); border-radius: 99px; font: 500 14px/1.4 var(--mono); color: var(--mist); cursor: pointer; }
+.chips button { min-height: 32px; padding: 4px 14px; background: none; border: 1px solid var(--line); border-radius: 4px; font: 500 14px/1.4 var(--mono); color: var(--mist); cursor: pointer; }
 .chips button:hover, .chips button[aria-pressed="true"] { color: var(--vellum); border-color: var(--mist); }
 
-.btn { display: inline-block; padding: 11px 20px; background: none; border: 1px solid #4a5157; border-radius: 99px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+/* buttons: 4 px corners; 36, 42 and 48 px tall; gold only for the main action */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 20px; background: none; border: 1px solid var(--edge-hi); border-radius: 4px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; }
 .btn:hover { border-color: var(--mist); }
 .btn--gold { background: var(--gold); border-color: var(--gold); color: #1a1200; }
 .btn--gold:hover { background: var(--gold-hi); border-color: var(--gold-hi); }
 .btn:disabled { background: var(--raised); border-color: var(--raised); color: #8d969e; cursor: not-allowed; }
-.btn--wide { width: 100%; }
-.btn--sm { padding: 6px 14px; font-size: 14px; }
-.error { padding: 12px 14px; border: 1px solid var(--red); border-radius: 8px; font-size: 15px; }
-.secret { display: block; padding: 12px 14px; background: var(--night); border: 1px dashed var(--line); border-radius: 8px; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.btn--wide { width: 100%; min-height: 48px; font-size: 16px; }
+.btn--sm { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.mirror__go, .bar > .btn { min-height: 48px; padding-inline: 24px; font-size: 16px; }
+.error { padding: 12px 14px; border: 1px solid var(--red); border-radius: 4px; font-size: 15px; }
+.secret { display: block; padding: 12px 14px; background: var(--night); border: 1px dashed var(--edge-hi); border-radius: 4px; font: 13px/1.6 var(--mono); overflow-wrap: anywhere; user-select: all; }
 
 .picker { position: relative; }
 .picker img { border-radius: 50%; flex: none; }
-.picker__now, .picker__list li button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-radius: 8px; text-align: left; cursor: pointer; }
+.picker__now, .picker__list li button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-radius: 4px; text-align: left; cursor: pointer; }
 .picker__now { height: 34px; padding: 0; }
 .picker__now b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker b, .picker small { display: block; line-height: 1.3; }
 .picker__change { margin-left: auto; font-size: 14px; color: var(--gold); }
-.picker__list { position: absolute; z-index: 5; top: calc(100% + 18px); left: -12px; width: min(340px, calc(100vw - 48px)); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6); }
+.picker__list { position: absolute; z-index: 5; top: calc(100% + 18px); left: -12px; width: min(340px, calc(100vw - 48px)); padding: 10px; background: #1b1e20; border: 1px solid var(--edge-hi); border-radius: 4px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6); }
 .picker__list ul { max-height: 280px; overflow-y: auto; margin-top: 8px; }
 .picker__list li button { padding: 8px; }
-.picker__list input:not([type="radio"]) { height: auto; padding: 10px 12px; border: 1px solid var(--line); background: var(--night); font: inherit; }
+.picker__list input:not([type="radio"]) { height: auto; padding: 10px 12px; font: inherit; }
 .picker__list li button:hover, .picker__list li button[aria-pressed="true"] { background: var(--raised); }
 .picker__none { padding: 14px 8px; color: var(--mist); }
 
 .pay { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
-.pay__qr { aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--vellum); }
+.pay__qr { aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--vellum); }
 .pay__qr svg { display: block; width: 100%; height: 100%; }
 .pay .btn { margin-top: 10px; }
 
@@ -178,46 +223,62 @@ input[aria-invalid="true"] { border-color: var(--red); }
 @keyframes wait { 50% { background: var(--gold); } }
 .steps__item small { display: block; font-weight: 400; }
 
-.runes__rune { font-family: var(--runic); font-weight: 400; color: var(--frost); }
+.runes__rune { font-family: var(--runic); font-weight: 400; color: var(--ice); }
 
-.left, .how, .seen { margin-top: 72px; }
-.how ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 18px; counter-reset: step; }
-.how li { position: relative; padding-left: 44px; counter-increment: step; }
-.how li::before { content: counter(step); position: absolute; left: 0; top: 1px; font: 400 40px/0.9 var(--display); color: var(--frost); }
-.how li b { font-weight: 600; }
-.how li p, .how > p { color: var(--mist); text-wrap: pretty; }
-.how h2 ~ h2 { margin-top: 40px; }
-.how > p { margin-top: 8px; }
+/* ---- the explanations ---- */
+.left, .more, .seen { margin-top: 56px; }
+.left > .hint { margin-top: 6px; }
+.left ul { margin-top: 14px; border-top: 1px solid var(--line); }
 .left li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .left li small { display: block; }
 .left__do { display: flex; gap: 8px; }
+/* the three steps, one under another in the side column; numbered in the display face, in blue */
+.how ol { display: grid; gap: 20px; margin-top: 18px; counter-reset: step; }
+.how li { position: relative; padding: 0 0 20px 48px; border-bottom: 1px solid var(--line); counter-increment: step; }
+.how li:last-child { padding-bottom: 0; border-bottom: 0; }
+.how li::before { content: counter(step); position: absolute; left: 0; top: 1px; font: 400 40px/0.9 var(--display); color: var(--ice); }
+.how li b { font-weight: 600; }
+.how li p, .more p { color: var(--mist); text-wrap: pretty; }
+/* the two questions side by side, then who sees what across the width */
+.more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(32px, 4vw, 72px); padding-top: 40px; border-top: 1px solid var(--line); }
+.more h2 + p { margin-top: 12px; max-width: 70ch; }
+.seen { padding-top: 40px; border-top: 1px solid var(--line); }
 .facts { margin-top: 14px; border-top: 1px solid var(--line); }
-.facts div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.facts div { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.more .facts div { grid-template-columns: 150px minmax(0, 1fr); }
 .facts dt { font-weight: 600; }
 .facts dd { color: var(--mist); }
 
+@media (max-width: 1100px) {
+  .duo { grid-template-columns: minmax(0, 1fr); }
+  .duo > .duo__side { grid-column: 1; grid-row: auto; padding-top: 48px; }
+}
 @media (max-width: 900px) {
+  .nav { display: none; }
   .bar { grid-template-columns: minmax(0, 1fr); }
   .bar__cell { border-right: 0; border-bottom: 1px solid var(--line); }
   .bar > .btn { margin: 16px; }
   .picker__list { top: calc(100% + 8px); }
+  .more { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .top { padding: 14px 16px; }
-  main { padding: 0 16px 56px; }
-  .mirror__card { margin-top: 22px; padding: 24px 0 20px; border-radius: 20px; }
+  .top__inner { height: 60px; gap: 12px; }
+  .brand__word { font-size: 22px; }
+  .brand__beta { display: none; }
+  .phead { padding: 20px 0 18px; }
+  .phead h1 { font-size: clamp(28px, 7.6vw, 37px); }
+  .mirror__card { padding: 24px 0 20px; }
+  .mode { margin-top: 20px; }
   .mirror__card > .card { padding: 20px 18px 2px; }
   .bar__cell { padding: 14px 18px; }
-  .mirror { padding-top: 22px; }
-  .chips button { padding: 6px 11px; }
+  .chips button { padding: 4px 11px; }
   .pay { grid-template-columns: 1fr; }
   .pay__qr { width: 180px; margin: 0 auto; }
-  .facts div, .how ol { grid-template-columns: 1fr; }
-  .how ol { gap: 18px; }
+  .facts div, .more .facts div { grid-template-columns: 1fr; }
   .mode small { font-size: 12px; }
-  .mode span { padding: 10px 12px; }
+  .mode span { padding: 10px 12px 9px; }
   .mode i { position: static; display: inline-block; margin-top: 6px; }
   .invite { padding: 18px; }
-  .invite .btn { width: 100%; }
+  .foot__inner { padding-block: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

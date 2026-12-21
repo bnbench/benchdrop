@@ -8,8 +8,12 @@ export const metadata: Metadata = { title: "Pick up a drop", robots: { index: fa
 export default function Page() {
   return (
     <>
-      <Pickup />
-      <Invite />
+      <div className="duo">
+        <Pickup />
+        <aside className="duo__side">
+          <Invite />
+        </aside>
+      </div>
       <Seen />
     </>
   );

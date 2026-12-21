@@ -16,7 +16,7 @@ function useMine(): boolean {
 
 /** The way to a Benchdrop address, in the header: a button, because it is the safer way to be paid. */
 export function AddressLink() {
-  return <Link href="/receive" className="top__cta">{useMine() ? "Your address" : "Get your address"}</Link>;
+  return <Link href="/receive" className="btn btn--gold btn--sm">{useMine() ? "Your address" : "Get your address"}</Link>;
 }
 
 /** The same invitation, with its reason, for the body of a page. */
@@ -30,7 +30,7 @@ export function Invite() {
           ? "Open it to see the sealed drops waiting for you, or to copy your address and share it."
           : "Make it once with Face ID or a fingerprint and share it anywhere. Drops left for it are sealed: only you can open them, and there is no link that can leak."}</p>
       </div>
-      <Link href="/receive" className="btn btn--gold">{mine ? "Open my address" : "Get my address"}</Link>
+      <Link href="/receive" className="btn btn--gold btn--wide">{mine ? "Open my address" : "Get my address"}</Link>
     </section>
   );
 }
